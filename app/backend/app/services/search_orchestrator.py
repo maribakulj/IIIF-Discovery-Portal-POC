@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import re
 import time
-import unicodedata
 
 from app.config.settings import settings
 from app.connectors.registry import ConnectorRegistry
@@ -37,10 +35,8 @@ class SearchOrchestrator:
 
         Ranking: each item gets a small completeness bonus on top of its
         source-native relevance score (presence of a manifest, thumbnail,
-        creators, date). Items sharing a manifest URL or normalized
-        (title, date) are deduplicated weakly — the highest-scoring
-        duplicate wins; we never collapse distinct sources aggressively
-        per specs §16.2.
+        creators, date). Only items sharing an identifier or a manifest URL
+        are deduplicated: when in doubt, nothing is merged (specs §16.2).
 
         Robustness: each per-source task is individually wrapped in a
         ``asyncio.wait_for`` using ``request_timeout_seconds`` so a single
@@ -77,10 +73,7 @@ class SearchOrchestrator:
             sources_used.append(source_name)
             merged_results.extend(outcome.results)
             total_estimated += outcome.total_estimated
-            if outcome.has_next_page or (
-                outcome.total_estimated > request.page * request.page_size
-            ):
-                any_source_has_next = True
+            any_source_has_next = any_source_has_next or outcome.has_next_page
             # PartialFailure.status is Literal["degraded", "error"] so every
             # entry from a connector is a real failure that must be forwarded.
             partial_failures.extend(outcome.partial_failures)
@@ -169,54 +162,19 @@ def _rerank(items: list[NormalizedItem]) -> list[NormalizedItem]:
     )
 
 
-_WHITESPACE_RE = re.compile(r"\s+")
-
-
-def _normalize_title(value: str) -> str:
-    """Normalize a title for weak duplicate detection.
-
-    Strips accents, lowercases, collapses whitespace and punctuation. The
-    purpose is comparison only; never store or display the normalized form.
-    """
-
-    decomposed = unicodedata.normalize("NFKD", value)
-    without_marks = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
-    lowered = without_marks.lower()
-    cleaned = re.sub(r"[^a-z0-9\s]", " ", lowered)
-    return _WHITESPACE_RE.sub(" ", cleaned).strip()
-
-
 def _deduplicate(items: list[NormalizedItem]) -> list[NormalizedItem]:
-    """Collapse obvious duplicates while preserving source diversity.
+    """Drop the repetitions of one object, keeping the best-ranked occurrence.
 
-    Policy:
-    - Two items sharing a non-empty ``manifest_url`` are considered the
-      same object — keep the first (highest-ranked).
-    - Two items whose normalized ``(title, date_display)`` tuple matches
-      are considered a soft duplicate — keep the first.
-
-    Items are assumed to be pre-sorted by rank so the survivor is the
-    best-ranked one. Nothing is fused cross-source: a weak match still
-    yields a single item rather than synthesizing a merged record.
+    Two items are the same object only when they share their global id or their
+    manifest. Title and date are not evidence: a library holds many distinct
+    manuscripts called "Book of Hours" from the same century.
     """
 
-    seen_manifests: set[str] = set()
-    seen_soft_keys: set[tuple[str, str | None]] = set()
+    seen: set[str] = set()
     unique: list[NormalizedItem] = []
-
     for item in items:
-        if item.manifest_url:
-            if item.manifest_url in seen_manifests:
-                continue
-            seen_manifests.add(item.manifest_url)
-
-        normalized_title = _normalize_title(item.title) if item.title else ""
-        soft_key = (normalized_title, item.date_display)
-        if normalized_title and soft_key in seen_soft_keys:
-            continue
-        if normalized_title:
-            seen_soft_keys.add(soft_key)
-
-        unique.append(item)
-
+        keys = {item.id, item.manifest_url} - {None}
+        if seen.isdisjoint(keys):
+            unique.append(item)
+        seen.update(key for key in keys if key)
     return unique

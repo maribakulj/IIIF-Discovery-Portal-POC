@@ -1,21 +1,33 @@
-"""Generic connector resolving IIIF manifests from arbitrary URLs."""
+"""Generic connector finding IIIF manifests from arbitrary URLs."""
 
 from __future__ import annotations
 
-from urllib.parse import urlparse
+import asyncio
+from urllib.parse import parse_qs, urlsplit
 
 from app.connectors.base import BaseConnector
 from app.models.normalized_item import NormalizedItem
 from app.models.search_models import SearchResponse
 from app.models.source_models import SourceCapabilities
+from app.utils.manifest_verifier import ManifestVerifier
+
+_NOTICE_SUFFIXES = ("/manifest", "/manifest.json", "/iiif/manifest", "/iiif/manifest.json")
+#: Parameters by which viewers and content-state links name a manifest.
+_VIEWER_PARAMETERS = ("manifest", "iiif-content")
 
 
 class ManifestByUrlConnector(BaseConnector):
-    """Connector dedicated to URL import and generic manifest detection heuristics."""
+    """Import-only connector that tries a URL, then common notice patterns.
+
+    A guess is only returned once the server has confirmed it with a manifest.
+    """
 
     name = "manifest_by_url"
     label = "Manifest by URL"
     source_type = "generic"
+
+    def __init__(self, verifier: ManifestVerifier) -> None:
+        self._verifier = verifier
 
     async def search(
         self,
@@ -47,26 +59,27 @@ class ManifestByUrlConnector(BaseConnector):
         item: NormalizedItem | None = None,
         record_url: str | None = None,
     ) -> str | None:
-        """Resolve manifest URL by direct detection or lightweight notice heuristics."""
+        """Return the URL itself or a derived one, if it answers with a manifest.
 
-        candidate_url = record_url or (item.record_url if item else None)
-        if not candidate_url:
+        A URL that names itself a manifest is also returned when its server could
+        not be asked: the reader's browser may be allowed where this server is not.
+        """
+
+        if not record_url:
             return None
+        direct = self._viewer_target(record_url) or record_url
+        check = await self._verifier.verify(direct)
+        if check.status == "verified":
+            return direct
+        if self._names_a_manifest(direct):
+            return direct if check.status == "unverified" else None
 
-        # Heuristic 1: direct manifest URL patterns
-        if self._looks_like_manifest_url(candidate_url):
-            return candidate_url
-
-        # Heuristic 2: common notice -> manifest patterns
-        generated_candidates = self._notice_to_manifest_candidates(candidate_url)
-        for candidate in generated_candidates:
-            if self._looks_like_manifest_url(candidate):
-                return candidate
-
-        return None
+        guesses = self._notice_candidates(direct)
+        checks = await asyncio.gather(*(self._verifier.verify(url) for url in guesses))
+        return next((found.manifest_url for found in checks if found.status == "verified"), None)
 
     async def healthcheck(self) -> dict[str, str]:
-        """Return healthy status for the local heuristic connector."""
+        """Return healthy status: this connector depends on no service of its own."""
 
         return {"status": "ok"}
 
@@ -75,31 +88,27 @@ class ManifestByUrlConnector(BaseConnector):
 
         return SourceCapabilities(search=False, get_item=False, resolve_manifest=True)
 
-    def _looks_like_manifest_url(self, url: str) -> bool:
-        parsed = urlparse(url)
-        lowered_path = parsed.path.lower()
-        lowered_query = parsed.query.lower()
-        return (
-            "manifest" in lowered_path
-            or lowered_path.endswith("manifest.json")
-            or lowered_query.startswith("manifest=")
-            or "iiif_manifest" in lowered_query
-        )
+    @staticmethod
+    def _viewer_target(url: str) -> str | None:
+        """Return the manifest named in the query of a viewer link, if any."""
 
-    def _notice_to_manifest_candidates(self, url: str) -> list[str]:
-        parsed = urlparse(url)
-        clean_path = parsed.path.rstrip("/")
+        parameters = parse_qs(urlsplit(url).query)
+        for name in _VIEWER_PARAMETERS:
+            for value in parameters.get(name, []):
+                if value.startswith(("http://", "https://")):
+                    return value
+        return None
 
-        suffixes = [
-            "/manifest",
-            "/manifest.json",
-            "/iiif/manifest",
-            "/iiif/manifest.json",
+    @staticmethod
+    def _names_a_manifest(url: str) -> bool:
+        last_segment = urlsplit(url).path.rstrip("/").rpartition("/")[2].lower()
+        return last_segment in ("manifest", "manifest.json")
+
+    @staticmethod
+    def _notice_candidates(url: str) -> list[str]:
+        parts = urlsplit(url)
+        path = parts.path.rstrip("/")
+        return [
+            parts._replace(path=f"{path}{suffix}", query="", fragment="").geturl()
+            for suffix in _NOTICE_SUFFIXES
         ]
-
-        candidates: list[str] = []
-        for suffix in suffixes:
-            candidate = parsed._replace(path=f"{clean_path}{suffix}", query="").geturl()
-            candidates.append(candidate)
-
-        return candidates

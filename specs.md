@@ -535,8 +535,10 @@ Sortie :
 ```json
 {
   "manifest_url": "https://.../manifest",
-  "status": "resolved",
-  "method": "metadata|heuristic|source-api"
+  "status": "resolved|unverified|not_found",
+  "method": "metadata|record_url",
+  "canvas_count": 18,
+  "message": null
 }
 ```
 
@@ -555,6 +557,8 @@ Sortie :
 
 ```json
 {
+  "manifest_urls": ["https://example.org/manifest/1"],
+  "reader_url": "https://.../reader?manifest=...",
   "mirador_state": {}
 }
 ```
@@ -578,6 +582,9 @@ Sortie :
   "detected_source": "bodleian",
   "record_url": "...",
   "manifest_url": "...",
+  "manifest_status": "verified|unverified|invalid",
+  "canvas_count": 18,
+  "message": null,
   "item": {}
 }
 ```

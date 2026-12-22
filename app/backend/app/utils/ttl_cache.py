@@ -19,9 +19,12 @@ class TTLCache(Generic[K, V]):
     for the single-event-loop FastAPI app.
     """
 
-    def __init__(self, ttl_seconds: float) -> None:
+    def __init__(self, ttl_seconds: float, *, max_entries: int = 1024) -> None:
         if ttl_seconds < 0:
             raise ValueError("ttl_seconds must be >= 0")
+        if max_entries < 1:
+            raise ValueError("max_entries must be >= 1")
+        self._max_entries = max_entries
         self._ttl = ttl_seconds
         self._entries: dict[K, tuple[float, V]] = {}
         self._locks: dict[K, asyncio.Lock] = {}
@@ -44,8 +47,20 @@ class TTLCache(Generic[K, V]):
             if entry is not None and (now - entry[0]) <= self._ttl:
                 return entry[1]
             value = await compute()
+            self._entries.pop(key, None)
             self._entries[key] = (time.monotonic(), value)
+            self._evict()
             return value
+
+    def _evict(self) -> None:
+        """Drop the oldest entries (insertion order) beyond ``max_entries``."""
+
+        while len(self._entries) > self._max_entries:
+            self._entries.pop(next(iter(self._entries)))
+        if len(self._locks) > 2 * self._max_entries:
+            for key in [k for k, lock in self._locks.items() if not lock.locked()]:
+                if key not in self._entries:
+                    del self._locks[key]
 
     def invalidate(self, key: K) -> None:
         self._entries.pop(key, None)

@@ -1,10 +1,21 @@
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { MiradorWorkspace } from '../lib/mirador/MiradorWorkspace'
 import { useReaderStore } from '../store/readerStore'
 import { useSearchStore } from '../store/searchStore'
 
+/** Same bound as the API that builds these links. */
+const MAX_LINKED_MANIFESTS = 16
+
+/** Manifests named by a shared link: /reader?manifest=…&manifest=… */
+function linkedManifestUrls(params: URLSearchParams): string[] {
+  const urls = params.getAll('manifest').filter((url) => /^https?:\/\//i.test(url))
+  return Array.from(new Set(urls)).slice(0, MAX_LINKED_MANIFESTS)
+}
+
 export function ReaderPage() {
+  const [searchParams] = useSearchParams()
   const openManifestUrls = useReaderStore((state) => state.openManifestUrls)
   const viewMode = useReaderStore((state) => state.readerConfig.viewMode)
   const showMetadata = useReaderStore((state) => state.readerConfig.showMetadata)
@@ -12,11 +23,19 @@ export function ReaderPage() {
   const setShowMetadata = useReaderStore((state) => state.setShowMetadata)
 
   const selectedForComparison = useSearchStore((state) => state.selectedForComparison)
-  const results = useSearchStore((state) => state.results)
+  const setOpenManifestUrls = useReaderStore((state) => state.setOpenManifestUrls)
 
-  const selectedManifestUrls = results
-    .filter((item) => selectedForComparison.includes(item.id) && item.manifest_url)
-    .map((item) => item.manifest_url as string)
+  useEffect(() => {
+    const urls = linkedManifestUrls(searchParams)
+    if (urls.length > 0) {
+      setOpenManifestUrls(urls)
+      setViewMode('single')
+    }
+  }, [searchParams, setOpenManifestUrls, setViewMode])
+
+  const selectedManifestUrls = selectedForComparison.flatMap((item) =>
+    item.manifest_url ? [item.manifest_url] : [],
+  )
 
   const manifestUrls = viewMode === 'compare' ? selectedManifestUrls : openManifestUrls
 
@@ -42,7 +61,7 @@ export function ReaderPage() {
               value="single"
               onChange={() => setViewMode('single')}
             />
-            Vue simple ({openManifestUrls.length})
+            Lecture en cours ({openManifestUrls.length})
           </label>
           <label className="flex items-center gap-2">
             <input
@@ -52,7 +71,7 @@ export function ReaderPage() {
               value="compare"
               onChange={() => setViewMode('compare')}
             />
-            Vue comparaison ({selectedManifestUrls.length})
+            Comparaison ({selectedManifestUrls.length})
           </label>
         </fieldset>
         <label className="flex items-center gap-2">

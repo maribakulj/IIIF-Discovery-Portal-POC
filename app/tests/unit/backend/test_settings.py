@@ -1,6 +1,8 @@
 """Settings environment aliases tests."""
 
-from app.config.settings import Settings
+import pytest
+from app.config.settings import Settings, obsolete_environment_warnings
+from pydantic import ValidationError
 
 
 def test_europeana_api_key_reads_clafoutis_prefixed_env(monkeypatch) -> None:
@@ -15,29 +17,34 @@ def test_europeana_api_key_reads_clafoutis_prefixed_env(monkeypatch) -> None:
     assert loaded.europeana_api_key == "prefixed-key"
 
 
-def test_europeana_api_key_accepts_hf_token_fallback(monkeypatch) -> None:
-    """HF Space secret HF_TOKEN should be accepted as a fallback for Europeana wskey."""
+def test_hugging_face_token_is_never_used_as_an_api_key(monkeypatch) -> None:
+    """It would be sent to Europeana in the address of every request."""
 
     monkeypatch.delenv("CLAFOUTIS_EUROPEANA_API_KEY", raising=False)
     monkeypatch.delenv("EUROPEANA_API_KEY", raising=False)
     monkeypatch.setenv("HF_TOKEN", "hf-secret-token")
 
-    loaded = Settings()
+    assert Settings().europeana_api_key == ""
+    warnings = obsolete_environment_warnings({"HF_TOKEN": "hf-secret-token"})
+    assert len(warnings) == 1
+    assert "hf-secret-token" not in warnings[0]
 
-    assert loaded.europeana_api_key == "hf-secret-token"
+
+def test_variables_of_the_previous_version_are_reported() -> None:
+    warnings = obsolete_environment_warnings({"CLAFOUTIS_GALLICA_USE_FIXTURES": "true"})
+    assert warnings == ["CLAFOUTIS_GALLICA_USE_FIXTURES is ignored: fixture data has been removed"]
+    assert obsolete_environment_warnings({"CLAFOUTIS_EUROPEANA_API_KEY": "k", "HF_TOKEN": "t"}) == []
 
 
-def test_bodleian_use_fixtures_accepts_descriptive_value(monkeypatch) -> None:
-    """Boolean settings should stay robust with descriptive env values from platform UIs."""
+def test_mock_source_is_disabled_by_default(monkeypatch) -> None:
+    monkeypatch.delenv("CLAFOUTIS_ENABLE_MOCK_SOURCE", raising=False)
+    assert Settings().enable_mock_source is False
 
-    monkeypatch.setenv(
-        "CLAFOUTIS_BODLEIAN_USE_FIXTURES",
-        "Use fixture data for Bodleian connector to keep the demo stable",
-    )
 
-    loaded = Settings()
-
-    assert loaded.bodleian_use_fixtures is True
+def test_frame_ancestors_cannot_add_a_directive(monkeypatch) -> None:
+    monkeypatch.setenv("CLAFOUTIS_FRAME_ANCESTORS", "'self'; script-src *")
+    with pytest.raises(ValidationError):
+        Settings()
 
 
 def test_serve_frontend_accepts_descriptive_value(monkeypatch) -> None:

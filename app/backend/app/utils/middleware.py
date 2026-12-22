@@ -5,38 +5,47 @@ from __future__ import annotations
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
+from starlette.types import ASGIApp
 
 # Content-Security-Policy tuned for a Mirador-hosting SPA: Mirador performs
 # cross-origin fetches to IIIF services and renders inline styles. Keep it
 # explicit rather than relying on "unsafe-*" blanket allowances.
-_DEFAULT_CSP = (
+_BASE_CSP = (
     "default-src 'self'; "
     "img-src 'self' data: blob: https:; "
     "connect-src 'self' https:; "
     "script-src 'self'; "
     "style-src 'self' 'unsafe-inline'; "
     "font-src 'self' data: https:; "
-    "frame-ancestors 'none'; "
     "base-uri 'self'"
 )
 
 _SECURITY_HEADERS: dict[str, str] = {
     "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Content-Security-Policy": _DEFAULT_CSP,
     "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
 }
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    """Attach baseline security headers to every response."""
+    """Attach baseline security headers to every response.
+
+    ``X-Frame-Options`` is left out on purpose: it cannot name an allowed
+    embedder, and every current browser follows ``frame-ancestors`` instead.
+    """
+
+    def __init__(self, app: ASGIApp, *, frame_ancestors: str = "'none'") -> None:
+        super().__init__(app)
+        self._headers = {
+            **_SECURITY_HEADERS,
+            "Content-Security-Policy": f"{_BASE_CSP}; frame-ancestors {frame_ancestors}",
+        }
 
     async def dispatch(
         self, request: Request, call_next: RequestResponseEndpoint
     ) -> Response:
         response = await call_next(request)
-        for header, value in _SECURITY_HEADERS.items():
+        for header, value in self._headers.items():
             response.headers.setdefault(header, value)
         return response
 

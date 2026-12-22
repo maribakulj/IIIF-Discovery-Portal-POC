@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import logging
 import socket
@@ -25,7 +26,7 @@ def _normalize_ip(ip_text: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address
     return ip_obj
 
 
-def _is_forbidden_ip(ip_text: str) -> bool:
+def is_forbidden_ip(ip_text: str) -> bool:
     """Return True when an IP points to a local/private/non-routable range."""
 
     ip_obj = _normalize_ip(ip_text)
@@ -54,7 +55,7 @@ def _validate_host_ssrf(host: str) -> None:
 
     # Direct IP host (including decimal, hex, octal variants parsed by ipaddress).
     try:
-        if _is_forbidden_ip(lowered):
+        if is_forbidden_ip(lowered):
             raise BadRequestError("URL host is not allowed")
         return
     except ValueError:
@@ -71,7 +72,7 @@ def _validate_host_ssrf(host: str) -> None:
         ip_text = str(info[4][0])
         # IPv6 addresses from getaddrinfo may include scope suffix (e.g. fe80::1%eth0).
         ip_text = ip_text.split("%", 1)[0]
-        if _is_forbidden_ip(ip_text):
+        if is_forbidden_ip(ip_text):
             raise BadRequestError("URL host is not allowed")
 
 
@@ -102,3 +103,9 @@ def validate_http_url(url: str) -> str:
 
     _validate_host_ssrf(parsed.hostname)
     return url
+
+
+async def validate_http_url_async(url: str) -> str:
+    """Same as :func:`validate_http_url`, resolving DNS outside the event loop."""
+
+    return await asyncio.to_thread(validate_http_url, url)

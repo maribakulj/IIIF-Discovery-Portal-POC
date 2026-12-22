@@ -3,7 +3,7 @@
 FROM node:20-alpine AS frontend-builder
 WORKDIR /app/app/frontend
 COPY app/frontend/package.json app/frontend/package-lock.json ./
-RUN npm ci --legacy-peer-deps
+RUN npm ci
 COPY app/frontend/ ./
 ARG VITE_API_BASE_URL=
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
@@ -15,6 +15,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
+
+# gallica-sdk is installed from its Git repository (see pyproject.toml).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git \
+ && rm -rf /var/lib/apt/lists/*
 
 # Upgrade pip in its own cached layer.
 RUN pip install --upgrade pip

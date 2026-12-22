@@ -14,6 +14,8 @@ dependencies = [
   "pydantic-settings>=2.2,<3.0",
   "httpx>=0.27,<1.0",
   "defusedxml>=0.7,<1.0",
+  # Not on PyPI yet: pinned to a commit. Installing it requires git.
+  "gallica-sdk @ git+https://github.com/maribakulj/gallica-sdk@52293404a8074c652936ad8124f293b8048fb1aa",
 ]
 
 [project.optional-dependencies]
@@ -24,7 +26,7 @@ dev = [
   "mypy>=1.10,<2.0",
 ]
 mcp = [
-  "mcp>=1.0,<2.0",
+  "mcp>=1.10,<2.0",
 ]
 
 [project.scripts]
@@ -34,6 +36,7 @@ clafoutis-mcp-http = "app.mcp.server:run_http"
 [tool.pytest.ini_options]
 pythonpath = [
   "app/backend",
+  "app/tests",
 ]
 testpaths = [
   "app/tests",

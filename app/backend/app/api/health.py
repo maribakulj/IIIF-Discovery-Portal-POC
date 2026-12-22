@@ -1,16 +1,11 @@
 """Health endpoints."""
 
-import asyncio
-import logging
 import time
 
 from fastapi import APIRouter, Depends
 
-from app.api.dependencies import get_registry
-from app.connectors.base import BaseConnector
-from app.connectors.registry import ConnectorRegistry
-
-logger = logging.getLogger(__name__)
+from app.api.dependencies import get_source_service
+from app.services.source_service import SourceService
 
 router = APIRouter(tags=["health"])
 
@@ -27,38 +22,18 @@ async def ready() -> dict[str, str]:
     return {"status": "ok"}
 
 
-async def _connector_status(connector: BaseConnector) -> tuple[str, str]:
-    try:
-        result = await connector.healthcheck()
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Healthcheck failed for %s: %s", connector.name, exc)
-        return connector.name, "error"
-    return connector.name, result.get("status", "unknown")
-
-
 @router.get("/health")
-async def health(
-    registry: ConnectorRegistry = Depends(get_registry),
-) -> dict:
+async def health(service: SourceService = Depends(get_source_service)) -> dict[str, object]:
     """Return backend health status with per-connector checks.
 
-    Probes each registered connector in parallel. Use ``/health/ready``
+    The checks are cached with those of ``/api/sources``. Use ``/health/ready``
     for container healthchecks; this endpoint is for human monitoring.
     """
 
     start = time.perf_counter()
-    connectors_list = registry.list_connectors()
-    statuses = await asyncio.gather(
-        *(_connector_status(c) for c in connectors_list),
-        return_exceptions=False,
-    )
-    connectors: dict[str, str] = dict(statuses)
-
-    all_ok = all(s == "ok" for s in connectors.values())
-    duration_ms = int((time.perf_counter() - start) * 1000)
-
+    connectors = await service.health()
     return {
-        "status": "ok" if all_ok else "degraded",
+        "status": "ok" if all(s == "ok" for s in connectors.values()) else "degraded",
         "connectors": connectors,
-        "duration_ms": duration_ms,
+        "duration_ms": int((time.perf_counter() - start) * 1000),
     }

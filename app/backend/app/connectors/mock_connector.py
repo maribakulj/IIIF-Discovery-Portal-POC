@@ -1,4 +1,7 @@
-"""Mock connector used by backend lot 1 to provide stable demo data."""
+"""Fictional source for local development and tests.
+
+Registered only when ``CLAFOUTIS_ENABLE_MOCK_SOURCE`` is set.
+"""
 
 from app.connectors.base import BaseConnector
 from app.models.normalized_item import NormalizedItem
@@ -71,6 +74,7 @@ class MockConnector(BaseConnector):
             page=page,
             page_size=page_size,
             total_estimated=len(filtered),
+            has_next_page=end < len(filtered),
             results=page_items,
             sources_used=[self.name],
             partial_failures=[],

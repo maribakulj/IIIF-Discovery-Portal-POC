@@ -91,13 +91,13 @@ async def _exercise(session: ClientSession, query: str) -> None:
         "open_in_mirador",
         {
             "manifest_urls": [
-                "https://gallica.bnf.fr/iiif/ark:/12148/x/manifest.json"
+                "https://openapi.bnf.fr/iiif/presentation/v3/ark:/12148/btv1b55002481n/manifest.json"
             ]
         },
     )
     open_payload = _content_payload(open_result)
     if isinstance(open_payload, dict):
-        print("  manifest_urls:", open_payload.get("manifest_urls"))
+        print("  open in a browser:", open_payload.get("reader_url"))
 
 
 async def run_stdio(query: str) -> int:

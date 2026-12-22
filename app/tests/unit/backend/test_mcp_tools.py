@@ -8,10 +8,12 @@ wrappers must simply delegate to the same services as the REST layer.
 import asyncio
 
 import pytest
+from app.config.settings import settings
 from app.connectors.mock_connector import MockConnector
 from app.connectors.registry import ConnectorRegistry
 from app.mcp.tools import MCPTools
 from app.utils.errors import BadRequestError, NotFoundError
+from recorded_web import RecordedWeb, recorded
 
 
 def _tools() -> MCPTools:
@@ -54,7 +56,8 @@ def test_get_item_invalid_format_raises_bad_request() -> None:
         asyncio.run(tools.get_item("no-colon"))
 
 
-def test_resolve_manifest_returns_known_manifest() -> None:
+def test_resolve_manifest_returns_known_manifest(web: RecordedWeb) -> None:
+    web.reply("https://mock.example.org/iiif/ms-1", recorded("gallica_manifest_v3.json"))
     tools = _tools()
     response = asyncio.run(tools.resolve_manifest(source="mock", source_item_id="ms-1"))
     assert response.status == "resolved"
@@ -65,6 +68,18 @@ def test_resolve_manifest_unknown_source_raises() -> None:
     tools = _tools()
     with pytest.raises(NotFoundError):
         asyncio.run(tools.resolve_manifest(source="unknown", source_item_id="x"))
+
+
+def test_open_in_mirador_gives_a_link_to_the_reader() -> None:
+    settings.public_base_url = "https://clafoutis.example.org/"
+    response = asyncio.run(
+        _tools().open_in_mirador(["https://example.org/a?x=1&y=2", "https://example.org/b"])
+    )
+    assert response.reader_url == (
+        "https://clafoutis.example.org/reader"
+        "?manifest=https%3A%2F%2Fexample.org%2Fa%3Fx%3D1%26y%3D2"
+        "&manifest=https%3A%2F%2Fexample.org%2Fb"
+    )
 
 
 def test_open_in_mirador_returns_workspace_state() -> None:
@@ -125,6 +140,7 @@ def test_mcp_tools_do_not_duplicate_business_logic() -> None:
 
     from app.services.item_service import ItemService
     from app.services.manifest_resolver import ManifestResolver
+    from app.services.reader_service import ReaderService
     from app.services.search_orchestrator import SearchOrchestrator
     from app.services.source_service import SourceService
 
@@ -133,3 +149,4 @@ def test_mcp_tools_do_not_duplicate_business_logic() -> None:
     assert isinstance(tools._items, ItemService)
     assert isinstance(tools._manifests, ManifestResolver)
     assert isinstance(tools._sources, SourceService)
+    assert isinstance(tools._reader, ReaderService)

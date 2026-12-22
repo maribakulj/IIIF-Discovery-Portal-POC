@@ -1,41 +1,130 @@
-"""Gallica connector implementation."""
+"""Gallica connector, built on gallica-sdk.
+
+The SDK owns the protocol (SRU, notices, ARKs, errors) and the pacing required by
+the BnF quotas. This module only adapts it: asynchronous calls, a bounded wait,
+a cache, and the mapping to the common schema.
+"""
 
 from __future__ import annotations
 
-import logging
+import asyncio
+import re
 import time
-import xml.etree.ElementTree as ET
-from urllib.parse import quote_plus
+from collections.abc import Mapping
+from functools import cached_property
+from typing import Any
+from urllib.parse import urlsplit
 
-import defusedxml.ElementTree as SafeET
+import httpx
+from gallica import (
+    DublinCoreRecord,
+    Gallica,
+    GallicaError,
+    GallicaGoneError,
+    GallicaNotFoundError,
+    SearchRecord,
+    SearchResults,
+    Transport,
+    cql_quote,
+    shared_rate_limiter,
+)
 
 from app.config.settings import settings
-from app.connectors.base import BaseConnector, FixtureConnectorMixin
-from app.connectors.gallica.fixtures import FIXTURE_GALLICA_RECORDS
+from app.connectors.base import BaseConnector
 from app.models.normalized_item import NormalizedItem
 from app.models.search_models import PartialFailure, SearchResponse
 from app.models.source_models import SourceCapabilities
-from app.utils.error_sanitizer import sanitize_error_message
-from app.utils.http_client import build_async_client
+from app.utils.errors import UpstreamError
 from app.utils.ids import make_global_id
+from app.utils.languages import normalize_languages
+from app.utils.ttl_cache import TTLCache
 
-logger = logging.getLogger(__name__)
+_HOSTS = {"gallica.bnf.fr", "www.gallica.bnf.fr", "openapi.bnf.fr"}
+#: A shelfmark follows the name of the holding library in ``dc:source``.
+_HOLDER_RE = re.compile(r"[.,] ")
+_OBJECT_TYPES = {
+    "manuscrit": "manuscript",
+    "monographie": "book",
+    "carte": "map",
+    "image": "image",
+    "periodique": "newspaper",
+    "fascicule": "newspaper",
+}
 
 
-class GallicaConnector(FixtureConnectorMixin, BaseConnector):
-    """Gallica/BnF connector with live SRU mode and deterministic fixture fallback."""
+_TOTAL_RE = re.compile(rb"<srw:numberOfRecords>(\d+)</srw:numberOfRecords>")
+_NEXT_RE = re.compile(rb"<srw:nextRecordPosition>(\d+)</srw:nextRecordPosition>")
+
+
+class _SearchTransport(Transport):
+    """Transport that drops a next page announced beyond the last result.
+
+    The service always answers ``startRecord + maximumRecords``, even when fewer
+    results are left. The SDK takes it for a truncated page and refuses the last
+    page of every search, hence every search with few results.
+    """
+
+    def get(
+        self, url: str, *, params: Mapping[str, Any] | None = None, bucket: str = "default"
+    ) -> httpx.Response:
+        response = super().get(url, params=params, bucket=bucket)
+        total, following = _TOTAL_RE.search(response.content), _NEXT_RE.search(response.content)
+        if total is None or following is None or int(following[1]) <= int(total[1]):
+            return response
+        return httpx.Response(
+            response.status_code,
+            content=_NEXT_RE.sub(b"", response.content),
+            headers={"Content-Type": response.headers.get("Content-Type", "application/xml")},
+            request=response.request,
+        )
+
+
+class GallicaConnector(BaseConnector):
+    """Search and read the documents of Gallica (BnF and partner libraries)."""
 
     name = "gallica"
     label = "Gallica / BnF"
     source_type = "institution"
 
-    _DEFAULT_INSTITUTION = "Bibliothèque nationale de France"
-    _SRW_RECORD_TAG = "{http://www.loc.gov/zing/srw/}record"
-    _DC_NAMESPACES = (
-        "http://purl.org/dc/elements/1.1/",
-        "http://purl.org/dc/terms/",
-    )
-    _DC_LOCAL_NAMES = {"title", "creator", "date", "identifier", "type"}
+    #: The BnF allows five manifest requests per minute and per address.
+    manifest_check_interval_seconds = 13.4
+
+    #: Largest page the search service returns.
+    _MAX_RECORDS = 50
+    #: Part of the federated timeout kept for the answer itself.
+    _ANSWER_SECONDS = 3.0
+    #: A document that has been online for years, used by the health check.
+    _HEALTHCHECK_ARK = "btv1b55002481n"
+
+    def __init__(self) -> None:
+        self._search_interval = shared_rate_limiter().intervals.get("search", 0.0)
+        self._searches: TTLCache[tuple[str, int, int], SearchResults] = TTLCache(
+            float(settings.search_cache_ttl_seconds), max_entries=256
+        )
+        self._next_search_at = 0.0
+
+    @cached_property
+    def _search_client(self) -> Gallica:
+        """Client without retries: each attempt would wait for a new search slot,
+        beyond the timeout of a federated search."""
+
+        return self._build_client(_SearchTransport, retries=0)
+
+    @cached_property
+    def _client(self) -> Gallica:
+        """Client for the notices, whose quota leaves room for a retry."""
+
+        return self._build_client(Transport, retries=1)
+
+    def _build_client(self, transport_class: type[Transport], *, retries: int) -> Gallica:
+        # Both clients share the process-wide limiter of the SDK.
+        transport = transport_class(
+            timeout=settings.request_timeout_seconds,
+            retries=retries,
+            max_retry_wait=2.0,
+            application="Clafoutis",
+        )
+        return Gallica(base_url=settings.gallica_api_base_url, transport=transport)
 
     async def search(
         self,
@@ -44,67 +133,61 @@ class GallicaConnector(FixtureConnectorMixin, BaseConnector):
         page: int,
         page_size: int,
     ) -> SearchResponse:
-        start = time.perf_counter()
+        """Search the words of ``query`` in titles, authors and subjects."""
 
-        if settings.gallica_use_fixtures:
-            return self._fixture_search_response(query, page, page_size, start, partial=[])
-
-        try:
-            records = await self._fetch_search_records(query=query, page=page, page_size=page_size)
-            items = [self._map_record(record, index) for index, record in enumerate(records)]
-        except Exception as exc:
-            logger.warning("Gallica live search failed, using fixtures: %s", exc)
-            partial = [PartialFailure(
-                source=self.name, status="degraded",
-                error=f"live_gallica_unavailable: {sanitize_error_message(exc)}",
-            )]
-            return self._fixture_search_response(query, page, page_size, start, partial=partial)
-
-        return self._build_search_response(
-            query=query, page=page, page_size=page_size,
-            items=items, partial_failures=[],
-            needs_local_pagination=False, start_time=start,
+        start_time = time.perf_counter()
+        offset = (page - 1) * page_size
+        size = min(page_size, self._MAX_RECORDS)
+        found = await self._searches.get_or_compute(
+            (query, offset + 1, size), lambda: self._fetch(query, offset + 1, size)
         )
-
-    def _fixture_search_response(
-        self,
-        query: str,
-        page: int,
-        page_size: int,
-        start: float,
-        partial: list[PartialFailure],
-    ) -> SearchResponse:
-        records = self._search_fixtures(query, FIXTURE_GALLICA_RECORDS)
-        items = [
-            self._map_fixture_record(
-                r, i,
-                default_institution=self._DEFAULT_INSTITUTION,
-                manifest_url_override=self._manifest_from_ark(str(r["source_item_id"])),
+        partial_failures = []
+        if page_size > size and found.total > offset + size:
+            partial_failures.append(
+                PartialFailure(
+                    source=self.name,
+                    status="degraded",
+                    error=f"Gallica renvoie au plus {size} résultats par page",
+                )
             )
-            for i, r in enumerate(records)
-        ]
+        if len(found) < min(size, max(0, found.total - offset)):
+            partial_failures.append(
+                PartialFailure(
+                    source=self.name,
+                    status="degraded",
+                    error="Gallica a renvoyé une page incomplète",
+                )
+            )
         return self._build_search_response(
-            query=query, page=page, page_size=page_size,
-            items=items, partial_failures=partial,
-            needs_local_pagination=True, start_time=start,
+            query=query,
+            page=page,
+            page_size=page_size,
+            items=[self._map_search_record(record, i) for i, record in enumerate(found)],
+            total=found.total,
+            has_next_page=offset + page_size < found.total,
+            partial_failures=partial_failures,
+            start_time=start_time,
         )
 
     async def get_item(self, source_item_id: str) -> NormalizedItem | None:
-        if not settings.gallica_use_fixtures:
-            try:
-                records = await self._fetch_search_records(
-                    query=f'ark all "{source_item_id}"',
-                    page=1, page_size=1, raw_query=True,
-                )
-                if records:
-                    return self._map_record(records[0], 0)
-            except Exception as exc:
-                logger.warning("Gallica live get_item failed for %s: %s", source_item_id, exc)
+        """Return the document with this ARK, or None when it does not exist."""
 
-        return self._get_fixture_item(
-            source_item_id, FIXTURE_GALLICA_RECORDS,
-            default_institution=self._DEFAULT_INSTITUTION,
-            manifest_url_override=self._manifest_from_ark(source_item_id),
+        try:
+            document = self._client.document(source_item_id)
+        except ValueError:
+            return None
+        try:
+            metadata = await asyncio.to_thread(document.metadata)
+        except (GallicaNotFoundError, GallicaGoneError):
+            return None
+        except GallicaError as err:
+            raise UpstreamError(f"Gallica : {err}") from err
+        return self._item(
+            ark=document.ark,
+            fields=metadata.record,
+            document_type=metadata.document_type,
+            ocr_quality=metadata.ocr_quality,
+            score=1.0,
         )
 
     async def resolve_manifest(
@@ -112,164 +195,151 @@ class GallicaConnector(FixtureConnectorMixin, BaseConnector):
         item: NormalizedItem | None = None,
         record_url: str | None = None,
     ) -> str | None:
-        if item and item.manifest_url:
+        """Return the manifest of an item or of a Gallica URL."""
+
+        if item is not None:
             return item.manifest_url
+        ark = self._ark_of_url(record_url)
+        return self._manifest_url(ark) if ark else None
 
-        source = record_url or (item.record_url if item else None)
-        if not source:
-            return None
+    async def find_by_record_url(self, record_url: str) -> NormalizedItem | None:
+        """Return the document that a Gallica page, view or manifest URL designates."""
 
-        ark = self._extract_ark(source)
-        return self._manifest_from_ark(ark) if ark else None
+        ark = self._ark_of_url(record_url)
+        return await self.get_item(ark) if ark else None
 
     async def healthcheck(self) -> dict[str, str]:
-        if settings.gallica_use_fixtures:
-            return {"status": "ok", "mode": "fixtures"}
+        """Read one notice: it proves the gateway answers without using up one of
+        the ten searches allowed per minute."""
+
         try:
-            params_query = quote_plus('dc.title all "test"')
-            url = (
-                f"{settings.gallica_sru_base_url}?version=1.2&operation=searchRetrieve"
-                f"&query={params_query}&maximumRecords=1"
-            )
-            async with build_async_client() as client:
-                response = await client.get(url)
-                if response.status_code >= 400:
-                    return {"status": "error", "mode": "live"}
-            return {"status": "ok", "mode": "live"}
-        except Exception:
-            return {"status": "error", "mode": "live"}
+            await asyncio.to_thread(self._client.document(self._HEALTHCHECK_ARK).metadata)
+        except Exception as exc:  # noqa: BLE001 - any failure means "not healthy"
+            return {"status": "error", "reason": type(exc).__name__}
+        return {"status": "ok"}
 
     async def capabilities(self) -> SourceCapabilities:
+        """Declare static connector capabilities."""
+
         return SourceCapabilities(search=True, get_item=True, resolve_manifest=True)
 
-    # -- SRU-specific internals --
+    async def _fetch(self, query: str, start_record: int, size: int) -> SearchResults:
+        self._reserve_search()
+        words = cql_quote(query)
+        cql = f"dc.title all {words} or dc.creator all {words} or dc.subject all {words}"
+        try:
+            return await asyncio.to_thread(
+                self._search_client.search, cql, start_record=start_record, maximum_records=size
+            )
+        except GallicaError as err:
+            raise UpstreamError(f"Gallica : {err}") from err
 
-    async def _fetch_search_records(
-        self, query: str, page: int, page_size: int, raw_query: bool = False,
-    ) -> list[ET.Element]:
-        sru_query = query if raw_query else f'dc.title all "{query}"'
-        start_record = ((page - 1) * page_size) + 1
-        encoded_query = quote_plus(sru_query)
+    def _reserve_search(self) -> None:
+        """Refuse at once a search that the quota would delay beyond the timeout.
 
-        url = (
-            f"{settings.gallica_sru_base_url}?version=1.2&operation=searchRetrieve"
-            f"&query={encoded_query}&startRecord={start_record}&maximumRecords={page_size}"
+        The SDK spaces searches by itself, but it does so by blocking: requests
+        would pile up in threads long after their caller has given up.
+        """
+
+        now = time.monotonic()
+        slot = max(now, self._next_search_at)
+        if slot - now > settings.request_timeout_seconds - self._ANSWER_SECONDS:
+            raise UpstreamError(
+                "Gallica : quota de recherches de la BnF atteint (10 par minute), "
+                f"réessayez dans {slot - now:.0f} s"
+            )
+        self._next_search_at = slot + self._search_interval
+
+    def _map_search_record(self, record: SearchRecord, index: int) -> NormalizedItem:
+        score = self._rank_score(index)
+        if record.ark is not None:
+            return self._item(
+                ark=record.ark,
+                fields=record.dublin_core,
+                document_type=record.document_type,
+                ocr_quality=record.ocr_quality,
+                score=score,
+            )
+        # A partner's record: the document is on another site, without a manifest here.
+        address = record.link or next(iter(record.values("identifier")), None)
+        if address is None:
+            raise UpstreamError("Gallica search result without an identifier")
+        return self._item(
+            ark=None,
+            address=address,
+            fields=record.dublin_core,
+            document_type=record.document_type,
+            ocr_quality=None,
+            score=score,
         )
 
-        async with build_async_client() as client:
-            response = await client.get(url)
-            response.raise_for_status()
-
-        root = SafeET.fromstring(response.text)
-        records = list(root.iter(self._SRW_RECORD_TAG))
-        if records:
-            return records
-        # Fallback for non-namespaced SRU responses: match exactly on tag == "record"
-        # (not *record or dcrecord).
-        return [node for node in root.iter() if node.tag == "record"]
-
-    def _map_record(self, record: ET.Element, index: int) -> NormalizedItem:
-        dc = self._extract_dc_values(record)
-        identifiers = dc.get("identifier", [])
-
-        source_item_id = self._extract_ark(identifiers)
-        if not source_item_id:
-            source_item_id = f"gallica-record-{index}"
-
-        title = self._first(dc.get("title", []), default="Document Gallica")
-        creators = dc.get("creator", [])
-        # Prefer the first identifier that looks like an HTTP(S) URL, otherwise
-        # any identifier; fall back to None. A raw ARK string is not a URL and
-        # shouldn't be used as record_url.
-        record_url = self._first_url(identifiers) or self._first(identifiers, default=None)
-        if record_url and not record_url.startswith(("http://", "https://")):
-            record_url = None
-        manifest_url = (
-            self._manifest_from_ark(source_item_id) if source_item_id.startswith("ark:/") else None
-        )
-
-        warnings: list[str] = []
-        if not creators:
-            warnings.append("missing_creators")
-        if record_url is None:
-            warnings.append("missing_record_url")
-
+    def _item(
+        self,
+        *,
+        ark: str | None,
+        fields: DublinCoreRecord,
+        document_type: str | None,
+        ocr_quality: float | None,
+        score: float,
+        address: str | None = None,
+    ) -> NormalizedItem:
+        item_id = f"ark:/12148/{ark}" if ark else str(address)
+        record_url = f"https://gallica.bnf.fr/{item_id}" if ark else address
+        holder, shelfmark = self._split_source(fields.first("source"))
+        is_public = "domaine public" in fields.values("rights")
         return NormalizedItem(
-            id=make_global_id(self.name, source_item_id),
+            id=make_global_id(self.name, item_id),
             source=self.name,
             source_label=self.label,
-            source_item_id=source_item_id,
-            title=title or "",
-            creators=creators,
-            date_display=self._first(dc.get("date", []), default=None),
-            object_type=self._map_object_type(self._first(dc.get("type", []), default="other") or "other"),
-            institution=self._DEFAULT_INSTITUTION,
-            thumbnail_url=None,
-            record_url=record_url,
-            manifest_url=manifest_url,
-            has_iiif_manifest=manifest_url is not None,
-            has_images=True,
-            has_ocr=False,
-            availability="public",
-            relevance_score=max(0.0, 1.0 - (index * 0.01)),
-            normalization_warnings=warnings,
+            source_item_id=item_id,
+            title=fields.title or "Sans titre",
+            subtitle=shelfmark,
+            creators=list(fields.values("creator")),
+            date_display=fields.first("date"),
+            languages=normalize_languages(fields.values("language")),
+            object_type=self._object_type(document_type),
+            description=fields.first("description"),
+            institution=holder,
+            rights=fields.first("rights"),
+            thumbnail_url=self._client.routes.precomputed_image(ark, 1, "thumbnail") if ark else None,
+            record_url=record_url if record_url and record_url.startswith("http") else None,
+            manifest_url=self._manifest_url(ark) if ark else None,
+            has_iiif_manifest=ark is not None,
+            has_images=ark is not None,
+            has_ocr=bool(ocr_quality),
+            availability="public" if is_public else "unknown",
+            relevance_score=score,
+            normalization_warnings=[] if ark else ["external_document"],
         )
 
-    def _extract_dc_values(self, record: ET.Element) -> dict[str, list[str]]:
-        values: dict[str, list[str]] = {}
-        seen: dict[str, set[str]] = {}
-        for node in record.iter():
-            if not node.tag.startswith("{") or not node.text:
-                continue
-            namespace, _, local_name = node.tag[1:].partition("}")
-            if namespace not in self._DC_NAMESPACES:
-                continue
-            if local_name not in self._DC_LOCAL_NAMES:
-                continue
-            text = node.text.strip()
-            if not text:
-                continue
-            bucket = values.setdefault(local_name, [])
-            seen_bucket = seen.setdefault(local_name, set())
-            if text in seen_bucket:
-                continue
-            seen_bucket.add(text)
-            bucket.append(text)
-        return values
+    @staticmethod
+    def _split_source(source: str | None) -> tuple[str | None, str | None]:
+        """Split ``dc:source`` into the holding library and the rest (shelfmark)."""
 
-    def _extract_ark(self, identifiers: list[str] | str) -> str | None:
-        values = [identifiers] if isinstance(identifiers, str) else identifiers
-        for value in values:
-            if "ark:/" not in value:
-                continue
-            ark = value[value.index("ark:/") :]
-            return ark.split("?")[0].rstrip("/")
-        return None
-
-    def _manifest_from_ark(self, ark: str) -> str:
-        return f"https://gallica.bnf.fr/iiif/{ark}/manifest.json"
-
-    def _map_object_type(self, raw_type: str) -> str:
-        lowered = raw_type.lower()
-        if "manus" in lowered:
-            return "manuscript"
-        if "book" in lowered or "livre" in lowered:
-            return "book"
-        if "map" in lowered or "carte" in lowered:
-            return "map"
-        if "image" in lowered or "estampe" in lowered:
-            return "image"
-        if "journal" in lowered or "newspaper" in lowered:
-            return "newspaper"
-        return "other"
+        if not source:
+            return None, None
+        holder, *rest = _HOLDER_RE.split(source, maxsplit=1)
+        return holder.strip(), rest[0].strip() if rest else None
 
     @staticmethod
-    def _first(values: list[str], default: str | None) -> str | None:
-        return values[0] if values else default
+    def _object_type(document_type: str | None) -> str:
+        """Map ``typedoc``, singular in notices and plural in search results."""
+
+        name = (document_type or "").lower().removesuffix("s")
+        return _OBJECT_TYPES.get(name, "other")
 
     @staticmethod
-    def _first_url(values: list[str]) -> str | None:
-        for value in values:
-            if value.startswith(("http://", "https://")):
-                return value
-        return None
+    def _manifest_url(ark: str) -> str:
+        """Public address of the manifest, open to the browser of any reader (CORS)."""
+
+        return f"https://openapi.bnf.fr/iiif/presentation/v3/ark:/12148/{ark}/manifest.json"
+
+    def _ark_of_url(self, url: str | None) -> str | None:
+        """Return the ARK designated by a Gallica URL, None for any other URL."""
+
+        if (urlsplit(url or "").hostname or "") not in _HOSTS:
+            return None
+        try:
+            return self._client.document(str(url)).ark
+        except ValueError:
+            return None

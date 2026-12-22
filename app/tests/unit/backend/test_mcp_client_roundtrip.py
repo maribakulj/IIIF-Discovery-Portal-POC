@@ -23,9 +23,13 @@ from mcp.client.stdio import stdio_client  # noqa: E402
 
 async def _with_session(callback):
     env = os.environ.copy()
-    env["CLAFOUTIS_GALLICA_USE_FIXTURES"] = "true"
-    env["CLAFOUTIS_BODLEIAN_USE_FIXTURES"] = "true"
-    env["CLAFOUTIS_EUROPEANA_USE_FIXTURES"] = "true"
+    # The server runs in its own process: the fictional source replaces the remote
+    # ones, whose addresses lead nowhere.
+    env["CLAFOUTIS_ENABLE_MOCK_SOURCE"] = "true"
+    env["CLAFOUTIS_GALLICA_API_BASE_URL"] = "http://127.0.0.1:9"
+    env["CLAFOUTIS_BODLEIAN_API_BASE_URL"] = "http://127.0.0.1:9"
+    env["CLAFOUTIS_EUROPEANA_API_KEY"] = ""
+    env["NO_PROXY"] = "127.0.0.1"
     params = StdioServerParameters(
         command=sys.executable,
         args=["-m", "app.mcp.server"],

@@ -152,34 +152,39 @@ Le moteur fédéré ne doit jamais échouer globalement à cause d’un seul con
 - `GET /api/item/{id}`
 - `POST /api/resolve-manifest`
 - `POST /api/import`
+- `POST /api/open`
 
-### Heuristiques MVP de `/api/import`
+### Import d’une URL (`/api/import`)
 
-Le connecteur générique `manifest_by_url` applique des heuristiques minimales et explicites :
+Chaque connecteur ne reconnaît que les adresses de son institution (nom d’hôte et
+forme de l’adresse). Pour les autres sites, le connecteur générique `manifest_by_url`
+cherche un manifest à trois endroits : le lien lui-même, un paramètre `manifest=` ou
+`iiif-content=` (liens de visionneuses), puis les suffixes courants d’une notice
+(`/manifest`, `/manifest.json`, `/iiif/manifest`, `/iiif/manifest.json`).
 
-1. **Manifest direct** : l’URL est considérée comme manifest si son chemin contient `manifest`
-   (ou se termine par `manifest.json`).
-2. **Notice -> manifest** : si l’URL ne ressemble pas à un manifest, le backend tente des suffixes
-   courants, dans cet ordre :
-   - `/manifest`
-   - `/manifest.json`
-   - `/iiif/manifest`
-   - `/iiif/manifest.json`
+Le manifest trouvé est ensuite **lu**. `manifest_status` donne le résultat :
 
-Ces heuristiques sont volontairement simples au MVP et seront enrichies par source aux lots
-connecteurs réels.
+- `verified` : le manifest existe, est un manifest IIIF v2 ou v3 et contient au moins
+  une vue (`canvas_count`) ;
+- `unverified` : le serveur n’a pas permis de conclure (délai, refus, quota) ;
+  l’adresse est rendue, avec la raison dans `message` ;
+- `invalid` : la réponse n’est pas un manifest affichable ; aucune adresse n’est rendue.
 
-### Sécurité MVP import URL (validation + SSRF basique)
+`/api/resolve-manifest` fait la même vérification (`resolved`, `unverified`,
+`not_found`). Dans les résultats de recherche, en revanche, `manifest_url` est
+l’adresse annoncée par la source, sans vérification : les vérifier toutes dépasserait
+les quotas des institutions.
 
-`/api/import` applique une validation stricte avant résolution :
+### Adresses fournies par l’utilisateur (SSRF)
 
-- schémas autorisés : `http`, `https` uniquement ;
-- rejet explicite de `localhost`/hôtes locaux ;
-- rejet des IP privées/loopback/link-local/réservées/unspecified ;
-- rejet des hôtes DNS qui résolvent vers ces plages privées/locales.
+- schémas `http` et `https` uniquement ;
+- refus des hôtes locaux et des adresses privées, loopback, link-local ou réservées ;
+- connexion à l’adresse IP qui vient d’être contrôlée, ce qui empêche un nom de changer
+  d’adresse entre le contrôle et la requête ;
+- redirections contrôlées une par une, taille et durée de lecture bornées.
 
-Limite connue MVP : cette protection SSRF reste basique et devra être durcie (allowlist,
-résolution DNS contrôlée, protections réseau infra) avant production.
+Derrière un proxy sortant (`HTTPS_PROXY`), c’est lui qui résout les noms : les
+restrictions réseau sont alors à poser sur ce proxy.
 
 ## Outils MCP
 
@@ -192,8 +197,10 @@ services déjà utilisés par l'API REST (specs §13).
 - `search_items(query, sources?, filters?, page?, page_size?)`
 - `get_item(global_id)`
 - `resolve_manifest(source, source_item_id, record_url?)`
-- `open_in_mirador(manifest_urls, workspace?)`
+- `open_in_mirador(manifest_urls, workspace?)` : rend `reader_url`, un lien à ouvrir dans
+  un navigateur (absolu si `CLAFOUTIS_PUBLIC_BASE_URL` est renseigné)
 - `list_sources()`
+- `import_url(url)`
 
 ### Ressources MCP
 
@@ -216,8 +223,15 @@ pip install -e '.[mcp]'
 clafoutis-mcp
 
 # Streamable HTTP — pour les déploiements hébergés (HF Space, K8s, etc.)
-CLAFOUTIS_MCP_HOST=0.0.0.0 CLAFOUTIS_MCP_PORT=8765 clafoutis-mcp-http
+CLAFOUTIS_MCP_HOST=0.0.0.0 CLAFOUTIS_MCP_PORT=8765 \
+CLAFOUTIS_MCP_ALLOWED_HOSTS=mcp.example.org clafoutis-mcp-http
 ```
+
+En HTTP, le serveur ne répond qu’aux noms d’hôte qu’on lui donne (protection contre le
+DNS rebinding) ; les autres reçoivent une erreur 421. `CLAFOUTIS_MCP_ALLOWED_HOSTS` est
+donc nécessaire dès que le serveur est joint autrement que par `localhost`. Pour un
+client dans un navigateur, ajouter son origine à `CLAFOUTIS_MCP_ALLOWED_ORIGINS`.
+Le serveur n’a pas d’authentification : à placer derrière une passerelle s’il est public.
 
 ### Exemple d'intégration Claude Desktop
 
@@ -266,7 +280,7 @@ uvicorn app.main:app --app-dir app/backend --reload
 
 ```bash
 cd app/frontend
-npm install --legacy-peer-deps
+npm install
 npm run dev
 ```
 
@@ -282,10 +296,9 @@ VITE_API_BASE_URL=http://localhost:8000 npm run dev
 
 Créer un fichier `.env` à partir de `.env.example`.
 
-Variables backend principales (préfixe `CLAFOUTIS_`). Les valeurs par défaut
-appliquées par le code sont le mode **live** pour tous les connecteurs ;
-les fixtures ne sont utilisées que (1) si un flag `*_USE_FIXTURES=true` est
-explicitement fourni, ou (2) en fallback après une erreur live.
+Variables backend principales (préfixe `CLAFOUTIS_`). Les sources sont toujours
+interrogées en direct : une source en panne apparaît dans `partial_failures`, sans
+résultat de remplacement.
 
 ```env
 CLAFOUTIS_DEBUG=false
@@ -298,21 +311,34 @@ CLAFOUTIS_CORS_ALLOW_ORIGINS=["http://localhost:5173"]
 CLAFOUTIS_SERVE_FRONTEND=true
 CLAFOUTIS_FRONTEND_DIST_DIR=app/frontend/dist
 
-# Par défaut: false (mode live avec fallback fixtures). Mettre à true pour
-# forcer le mode fixtures, utile pour une démo hors-ligne stable.
-CLAFOUTIS_GALLICA_USE_FIXTURES=false
-CLAFOUTIS_BODLEIAN_USE_FIXTURES=false
-CLAFOUTIS_EUROPEANA_USE_FIXTURES=false
+# Clé de l'API Europeana (gratuite). Sans elle, Europeana est signalée en erreur.
 CLAFOUTIS_EUROPEANA_API_KEY=
 
-# Hugging Face Spaces: HF_TOKEN est aussi accepté en fallback pour Europeana
-# (utile si votre secret Space est nommé HF_TOKEN).
+# Durée de vie du cache des recherches Gallica (quota BnF : 10 recherches par minute)
+CLAFOUTIS_SEARCH_CACHE_TTL_SECONDS=600
 
-CLAFOUTIS_ENABLE_CAPABILITY_PROBING=true
-CLAFOUTIS_CAPABILITY_PROBE_USE_FIXTURES=false
-CLAFOUTIS_CAPABILITY_PROBE_TIMEOUT_SECONDS=3
-CLAFOUTIS_CAPABILITY_PROBE_CACHE_TTL_SECONDS=300
+# Source fictive en mémoire, pour le développement hors ligne uniquement
+CLAFOUTIS_ENABLE_MOCK_SOURCE=false
+
+# Adresse publique de l'interface, pour les liens de lecture rendus par l'API et le MCP
+CLAFOUTIS_PUBLIC_BASE_URL=
+
+# Sites autorisés à afficher l'interface dans un cadre (directive CSP frame-ancestors)
+CLAFOUTIS_FRAME_ANCESTORS="'self' https://huggingface.co"
+
+# Serveur MCP en HTTP : noms d'hôte et origines acceptés, séparés par des virgules
+CLAFOUTIS_MCP_HOST=127.0.0.1
+CLAFOUTIS_MCP_PORT=8765
+CLAFOUTIS_MCP_ALLOWED_HOSTS=
+CLAFOUTIS_MCP_ALLOWED_ORIGINS=
+
+# Durée de vie du cache de l’état des sources (/api/sources, /api/health)
+CLAFOUTIS_SOURCE_STATUS_CACHE_TTL_SECONDS=300
 ```
+
+Les anciennes variables `CLAFOUTIS_*_USE_FIXTURES` n’ont plus d’effet, et `HF_TOKEN`
+n’est plus lu comme clé Europeana (un vrai jeton Hugging Face aurait été envoyé à
+Europeana). Le serveur l’indique au démarrage s’il les trouve.
 
 Pour le frontend en mode dev local (Vite séparé) :
 
@@ -328,7 +354,10 @@ Stratégie MVP :
 - build frontend React dans une étape Node ;
 - copie des assets `dist` dans l’image runtime Python ;
 - backend FastAPI sert API + assets frontend (SPA fallback) sur un **port unique** ;
-- mode fixtures activable par variables d’environnement (par défaut recommandé pour démo).
+- sources interrogées en direct, sans données de démonstration.
+
+L’étape Python installe `git` : `gallica-sdk`, qui n’est pas encore publié sur PyPI, est
+installé depuis GitHub à un commit fixe.
 
 ### Build image
 
@@ -341,9 +370,7 @@ docker build -t clafoutis-mvp .
 ```bash
 docker run --rm -p 7860:7860 \
   -e PORT=7860 \
-  -e CLAFOUTIS_GALLICA_USE_FIXTURES=true \
-  -e CLAFOUTIS_BODLEIAN_USE_FIXTURES=true \
-  -e CLAFOUTIS_EUROPEANA_USE_FIXTURES=true \
+  -e CLAFOUTIS_EUROPEANA_API_KEY=... \
   clafoutis-mvp
 ```
 
@@ -358,11 +385,8 @@ Puis ouvrir :
 2. Pousser ce dépôt (avec `Dockerfile`) dans le Space.
 3. Définir les variables du Space (Settings -> Variables), au minimum :
    - `PORT=7860`
-   - `CLAFOUTIS_GALLICA_USE_FIXTURES=true`
-   - `CLAFOUTIS_BODLEIAN_USE_FIXTURES=true`
-   - `CLAFOUTIS_EUROPEANA_USE_FIXTURES=true`
-4. Optionnel : ajouter `CLAFOUTIS_EUROPEANA_API_KEY` pour le mode live Europeana.
-   Le backend accepte aussi `HF_TOKEN` en fallback si votre secret Space porte ce nom.
+   - `CLAFOUTIS_PUBLIC_BASE_URL=https://<compte>-<space>.hf.space`
+4. Ajouter la clé Europeana en **secret**, sous le nom `CLAFOUTIS_EUROPEANA_API_KEY`.
 
 Le point d’entrée est `scripts/start.sh`, qui démarre Uvicorn sur `HOST/PORT` compatibles Space Docker.
 
@@ -373,73 +397,56 @@ Le point d’entrée est `scripts/start.sh`, qui démarre Uvicorn sur `HOST/PORT
 - Europeana
 - connecteur générique `manifest-by-url`
 
-## Connecteur Gallica (lot 5)
+## Connecteur Gallica
 
-### Hypothèses de mapping `NormalizedItem`
+Le connecteur s’appuie sur [`gallica-sdk`](https://github.com/maribakulj/gallica-sdk),
+qui gère le protocole de la passerelle `openapi.bnf.fr`, les ARK et les quotas.
 
-- `source_item_id` : ARK extrait des identifiants Gallica (`ark:/...`) ;
-- `id` global : `gallica:{source_item_id}` ;
-- `title` : premier champ `dc:title` disponible ;
-- `creators` : liste des `dc:creator` ;
-- `date_display` : premier `dc:date` ;
-- `object_type` : dérivé de `dc:type` via mapping simple (`manuscript`, `book`, `map`, `image`, `newspaper`, `other`) ;
-- `record_url` : premier `dc:identifier` ;
-- `manifest_url` : construit depuis l’ARK (`https://gallica.bnf.fr/iiif/{ark}/manifest.json`) ;
-- `institution` : `Bibliothèque nationale de France`.
+- Recherche des mots dans les titres, auteurs et sujets (`dc.title`, `dc.creator`,
+  `dc.subject`).
+- `source_item_id` est l’ARK (`ark:/12148/...`) ; `subtitle` porte la cote ;
+  `institution` est l’établissement qui conserve le document.
+- Un document de bibliothèque partenaire sans ARK garde son adresse d’origine, sans
+  manifest, avec l’avertissement `external_document`.
+- `manifest_url` désigne le manifest IIIF v3 de la passerelle.
 
-### Stratégie de résolution de manifest
+Quotas de la BnF, par adresse IP : 10 recherches et 5 manifests par minute. Les
+recherches sont gardées en cache ; quand l’attente dépasserait le délai de la recherche
+fédérée, Gallica est signalée en échec avec le temps à attendre. La passerelle rend au
+plus 50 résultats par page.
 
-1. si `item.manifest_url` est déjà présent, il est renvoyé ;
-2. sinon, extraction d’un ARK depuis `record_url` (ou URL fournie) ;
-3. construction déterministe de l’URL IIIF manifest Gallica.
+## Connecteur Bodleian
 
-### Robustesse / mode fallback
+- Recherche de Digital Bodleian (`/search/?q=`), dont les pages de 20 résultats sont
+  recomposées pour toute taille de page.
+- `source_item_id` est l’identifiant de l’objet ; `subtitle` porte la cote.
+- Le service ne donne pas le type d’objet : `object_type` vaut `other`.
 
-- Le connecteur tente un mode live SRU Gallica ;
-- pour éviter de casser la suite en environnement instable, un mode fixtures est disponible (`CLAFOUTIS_GALLICA_USE_FIXTURES=true` au MVP, valeur par défaut) ;
-- en cas d’échec live, le connecteur renvoie un succès dégradé avec données fixtures et `partial_failures` explicite.
+## Connecteur Europeana
 
-### Limites connues (MVP)
+- Nécessite une clé d’API (`CLAFOUTIS_EUROPEANA_API_KEY`).
+- `record_url` est reconstruite : l’adresse `guid` rendue par l’API contient la clé de
+  l’appelant.
+- `manifest_url` n’est donné que si la notice a un objet numérique (`edmIsShownBy`) :
+  sans lui, Europeana sert un manifest vide.
+- L’API ne pagine pas au-delà du millième résultat.
 
-- le parsing SRU est volontairement minimal et basé sur un sous-ensemble Dublin Core ;
-- certains champs Gallica restent absents/incertains selon les notices ;
-- la détection fine des types documentaires sera améliorée aux lots suivants.
+## Tests
 
-## Connecteurs Bodleian et Europeana (lot 6)
+Les tests tournent hors réseau, sur de vraies réponses des trois services enregistrées
+dans `app/tests/fixtures/recorded/` (voir le `README.md` de ce dossier).
 
-### Bodleian — mapping `NormalizedItem`
+```bash
+pip install -e '.[dev,mcp]'
+pytest
+```
 
-- `source_item_id` : identifiant objet Bodleian ;
-- `id` global : `bodleian:{source_item_id}` ;
-- `title`, `creators`, `date_display` : extraits du payload source ou fixtures ;
-- `record_url` : URL notice Bodleian (`/objects/{id}/`) ;
-- `manifest_url` : prioritairement fourni, sinon construit via pattern
-  `https://iiif.bodleian.ox.ac.uk/iiif/manifest/{id}.json` ;
-- `institution` : `Bodleian Libraries`.
+## Limites connues
 
-### Europeana — mapping `NormalizedItem`
-
-- `source_item_id` : `id` Europeana ;
-- `id` global : `europeana:{source_item_id}` ;
-- `title`, `creators`, `date_display` : extraits du payload source ou fixtures ;
-- `record_url` : `guid` Europeana (ou URL item fixture) ;
-- `manifest_url` :
-  - `edmIsShownBy` si manifest explicite ;
-  - sinon fallback pattern `https://iiif.europeana.eu/presentation/{item_path}/manifest` ;
-- `institution` : `Europeana` ou institution partenaire fixture.
-
-### Capacités et mode robustesse
-
-- les deux connecteurs implémentent `search`, `get_item`, `resolve_manifest`, `capabilities`, `healthcheck` ;
-- stratégie **fixture-first** activée par défaut au MVP (`CLAFOUTIS_BODLEIAN_USE_FIXTURES=true`, `CLAFOUTIS_EUROPEANA_USE_FIXTURES=true`) pour préserver la stabilité ;
-- en mode live, les erreurs réseau/API retombent en mode dégradé avec `partial_failures` explicites ;
-- Europeana live nécessite une clé API (`CLAFOUTIS_EUROPEANA_API_KEY`).
-
-### Limites connues (MVP)
-
-- endpoints live Bodleian/Europeana restent best-effort et peuvent évoluer ;
-- mapping conservateur pour limiter les faux positifs ;
-- enrichissement sémantique (types, droits, OCR, langue fine) prévu après lot 6.
+- Les manifests des résultats de recherche sont annoncés, non vérifiés.
+- Les filtres s’appliquent aux résultats reçus, pas à la requête envoyée aux sources :
+  une page filtrée peut contenir moins de résultats que demandé.
+- La déduplication ne fusionne que le même identifiant ou le même manifest.
 
 ## Principes de développement
 

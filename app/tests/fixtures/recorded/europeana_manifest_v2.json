@@ -1,0 +1,119 @@
+{
+  "@type" : "sc:Manifest",
+  "@id" : "https://iiif.europeana.eu/presentation/446/LO10352360/manifest",
+  "@context" : "http://iiif.io/api/presentation/2/context.json",
+  "label" : [ {
+    "@language" : "en",
+    "@value" : "Dante"
+  }, {
+    "@language" : "it",
+    "@value" : "Dante"
+  }, {
+    "@value" : "Dante"
+  } ],
+  "metadata" : [ {
+    "label" : "format",
+    "value" : [ {
+      "@language" : "en",
+      "@value" : "VIII, 768 p. ; 27 cm."
+    }, {
+      "@language" : "it",
+      "@value" : "VIII, 768 p. ; 27 cm."
+    }, {
+      "@value" : "VIII, 768 p. ; 27 cm."
+    } ]
+  }, {
+    "label" : "relation",
+    "value" : [ {
+      "@language" : "en",
+      "@value" : "Entity: Provincial Library La Magna Capitana - Foggia. Project: http://www.librecaprovinciale.foggia.it /; Collection: Local History. Foggia and its territory. Complete digitization"
+    }, {
+      "@language" : "en",
+      "@value" : "“is part of:”Literary history of Italy"
+    }, {
+      "@language" : "it",
+      "@value" : "'fa parte di:' Storia letteraria d'Italia"
+    }, {
+      "@value" : "'fa parte di:' Storia letteraria d'Italia"
+    }, {
+      "@language" : "it",
+      "@value" : "Ente: Biblioteca provinciale La Magna Capitana - Foggia; Progetto: http://www.bibliotecaprovinciale.foggia.it/; Collezione: Storia locale. Foggia e il suo territorio; completezza della digitalizzaizone: digitalizzazione completa"
+    } ]
+  }, {
+    "label" : "type",
+    "value" : [ {
+      "@value" : "http://data.europeana.eu/concept/2847"
+    }, {
+      "@language" : "en",
+      "@value" : "Printed text"
+    }, {
+      "@language" : "it",
+      "@value" : "Testo a stampa"
+    } ]
+  }, {
+    "label" : "language",
+    "value" : [ {
+      "@value" : "ita"
+    }, {
+      "@value" : "ita"
+    }, {
+      "@value" : "it"
+    } ]
+  } ],
+  "thumbnail" : {
+    "@type" : "dctypes:Image",
+    "@id" : "https://api.europeana.eu/thumbnail/v2/url.json?uri=https%3A%2F%2Fwww.internetculturale.it%2Fjmms%2FthumbnailProxy.jsp%3Ftype%3Dweb%26id%3Doai%253Awww.internetculturale.sbn.it%252FTeca%253A20%253ANT0000%253ALO10352360&type=TEXT"
+  },
+  "attribution" : "Dante - https://www.europeana.eu/item/446/LO10352360. Ente: Biblioteca provinciale La Magna Capitana - Foggia; Progetto: http://www.bibliotecaprovinciale.foggia.it/; Collezione: Storia locale. Foggia e il suo territorio; completezza della digitalizzaizone: digitalizzazione completa; Internet Culturale / Biblioteca Provinciale La Magna Capitana - Foggia. Biblioteca Provinciale La Magna Capitana - https://www.internetculturale.it/jmms/iccuviewer/iccu.jsp?id=oai%3Awww.internetculturale.sbn.it%2FTeca%3A20%3ANT0000%3ALO10352360. No Copyright - Other Known Legal Restrictions - http://rightsstatements.org/vocab/NoC-OKLR/1.0/",
+  "license" : "http://rightsstatements.org/vocab/NoC-OKLR/1.0/",
+  "logo" : "https://style.europeana.eu/images/europeana-logo-default.png",
+  "seeAlso" : [ {
+    "@id" : "https://api.europeana.eu/record/446/LO10352360.json-ld",
+    "format" : "application/ld+json",
+    "profile" : "http://www.europeana.eu/schemas/edm/"
+  }, {
+    "@id" : "https://api.europeana.eu/record/446/LO10352360.json",
+    "format" : "application/json",
+    "profile" : "http://www.europeana.eu/schemas/edm/"
+  }, {
+    "@id" : "https://api.europeana.eu/record/446/LO10352360.rdf",
+    "format" : "application/rdf+xml",
+    "profile" : "http://www.europeana.eu/schemas/edm/"
+  } ],
+  "service" : {
+    "@context" : "http://iiif.io/api/search/1/context.json",
+    "@id" : "https://iiif.europeana.eu/presentation/446/LO10352360/search",
+    "profile" : "http://iiif.io/api/search/1/search"
+  },
+  "sequences" : [ {
+    "@type" : "sc:Sequence",
+    "label" : "Current Page Order",
+    "startCanvas" : "https://iiif.europeana.eu/presentation/446/LO10352360/canvas/p1",
+    "canvases" : [ {
+      "@type" : "sc:Canvas",
+      "@id" : "https://iiif.europeana.eu/presentation/446/LO10352360/canvas/p1",
+      "label" : "p. 1",
+      "height" : 1079,
+      "width" : 241,
+      "attribution" : "Dante - https://www.europeana.eu/item/446/LO10352360. Ente: Biblioteca provinciale La Magna Capitana - Foggia; Progetto: http://www.bibliotecaprovinciale.foggia.it/; Collezione: Storia locale. Foggia e il suo territorio; completezza della digitalizzaizone: digitalizzazione completa; Internet Culturale / Biblioteca Provinciale La Magna Capitana - Foggia. Biblioteca Provinciale La Magna Capitana - https://www.internetculturale.it/jmms/iccuviewer/iccu.jsp?id=oai%3Awww.internetculturale.sbn.it%2FTeca%3A20%3ANT0000%3ALO10352360. No Copyright - Other Known Legal Restrictions - http://rightsstatements.org/vocab/NoC-OKLR/1.0/",
+      "license" : "http://rightsstatements.org/vocab/NoC-OKLR/1.0/",
+      "images" : [ {
+        "@type" : "oa:Annotation",
+        "motivation" : "sc:painting",
+        "resource" : {
+          "@type" : "dctypes:Image",
+          "@id" : "https://www.internetculturale.it/iiif/image/2.1/TE8xMDM1MjM2MA__/full/full/0/default.jpg",
+          "format" : "image/jpeg",
+          "service" : {
+            "@context" : "http://iiif.io/api/image/2/context.json",
+            "@id" : "https://www.internetculturale.it/iiif/image/2.1/TE8xMDM1MjM2MA__",
+            "profile" : "http://iiif.io/api/image/2/level0.json"
+          },
+          "height" : 1079,
+          "width" : 241
+        },
+        "on" : "https://iiif.europeana.eu/presentation/446/LO10352360/canvas/p1"
+      } ]
+    } ]
+  } ]
+}

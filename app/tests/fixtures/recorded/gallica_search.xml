@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<srw:searchRetrieveResponse xmlns:ns6="http://gallica.bnf.fr/namespaces/gallica/" xmlns:diag="http://www.loc.gov/zing/srw/diagnostic/" xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:srw="http://www.loc.gov/zing/srw/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <srw:version>1.2</srw:version>
+    <srw:echoedSearchRetrieveRequest>
+        <srw:query>dc.title all "dante"</srw:query>
+        <srw:version>1.2</srw:version>
+    </srw:echoedSearchRetrieveRequest>
+    <srw:numberOfRecords>567</srw:numberOfRecords>
+    <srw:extraResponseData>
+        <numberOfRecordsDecollapser>656</numberOfRecordsDecollapser>
+    </srw:extraResponseData>
+    <srw:records>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:contributor>Charles de France (1446-1472 ; duc de Guyenne). Ancien possesseur</dc:contributor>
+                    <dc:contributor>Louis XI (1423-1483 ; roi de France). Ancien possesseur</dc:contributor>
+                    <dc:contributor>Librairie royale d'Amboise. Ancien possesseur</dc:contributor>
+                    <dc:contributor>Librairie royale de Blois. Ancien possesseur</dc:contributor>
+                    <dc:contributor>Librairie royale de Fontainebleau. Ancien possesseur</dc:contributor>
+                    <dc:creator>Dante Alighieri (1265-1321). Auteur du texte</dc:creator>
+                    <dc:creator>Colin d'Amiens. Enlumineur</dc:creator>
+                    <dc:date>1301-1400</dc:date>
+                    <dc:date>1461-1465</dc:date>
+                    <dc:description>Numérisation effectuée à partir d'un document de substitution</dc:description>
+                    <dc:description>Inscriptions, début du XVIe siècle, au verso de la garde inférieure : "Serenissime et gloriosissime princeps" et au contreplat inférieur : "Fata regunt homines. Cedendum est ergo fatis".</dc:description>
+                    <dc:description>Lieu de copie : Florence</dc:description>
+                    <dc:format>Florence. - (copie) et. - Paris. - (décor). - Copié en littera textualis. - Les emplacements du décor (peintures et initiales), restés initialement vacants, ont été complétés par Colin d'Amiens, alias le Maître de Coetivy. Miniatures, initiales ornées. - Parchemin. - 89 ff. - 365 × 245 mm (just. 250 x 155 mm sur 2 colonnes). - 9 cahiers : 2 cahiers de 10 ff. (1-20) ; 1 cahier de 9 ff. (21-29 ; un onglet) ; 6 cahiers de 10 ff. (30-89), précédés et suivis d'1 f. de garde de parchemin.Réclames ; signatures.Nombreuses annotations marginales et interlinéaires, de plusieurs mains. Corrections textuelles avec une encre plus brune.Foliotation à l'encre noire, XIXe siècle. - Réglure légère à l'encre noire. - Reliure de velours brun sur ais de bois, traces de quatre boulons et d'un ombilic à chaque plat, de deux fermoirs en gouttière s'attachant à des pitons sur le plat inférieur, traces d'une étiquette au plat inférieur (France, vers 1500 pour la librairie royale de Blois). - tranches dorées et peintes (aux armes de. - Charles de France. - ?). - Estampille de la Bibliothèque royale au XVIIe siècle</dc:format>
+                    <dc:identifier>https://gallica.bnf.fr/ark:/12148/btv1b100336321</dc:identifier>
+                    <dc:language>ita</dc:language>
+                    <dc:relation>Notice du catalogue : http://archivesetmanuscrits.bnf.fr/ark:/12148/cc9600w</dc:relation>
+                    <dc:rights>domaine public</dc:rights>
+                    <dc:rights>public domain</dc:rights>
+                    <dc:source>Bibliothèque nationale de France. Département des Manuscrits. Italien 72</dc:source>
+                    <dc:subject>Charles de France (1446-1472 ; duc de Guyenne)</dc:subject>
+                    <dc:title>Dante, Divina Comedia</dc:title>
+                    <dc:type>manuscript</dc:type>
+                    <dc:type>manuscrit</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>0</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2018/01/14</firstIndexationDate>
+                <highres>https://gallica.bnf.fr/ark:/12148/btv1b100336321.highres</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>https://gallica.bnf.fr/ark:/12148/btv1b100336321</link>
+                <lowres>https://gallica.bnf.fr/ark:/12148/btv1b100336321.lowres</lowres>
+                <medres>https://gallica.bnf.fr/ark:/12148/btv1b100336321.medres</medres>
+                <nqamoyen>0.0</nqamoyen>
+                <provenance>Gallica</provenance>
+                <thumbnail>https://gallica.bnf.fr/ark:/12148/btv1b100336321.thumbnail</thumbnail>
+                <typedoc>manuscrits</typedoc>
+                <uri>btv1b100336321</uri>
+            </srw:extraRecordData>
+        </srw:record>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:creator>Dante Alighieri (1265-1321). Auteur du texte</dc:creator>
+                    <dc:date>1401-1500</dc:date>
+                    <dc:description>Numérisation effectuée à partir d'un document de substitution</dc:description>
+                    <dc:format>Parchemin</dc:format>
+                    <dc:identifier>https://gallica.bnf.fr/ark:/12148/btv1b10033406t</dc:identifier>
+                    <dc:language>ita</dc:language>
+                    <dc:relation>Notice du catalogue : http://archivesetmanuscrits.bnf.fr/ark:/12148/cc10108b</dc:relation>
+                    <dc:rights>domaine public</dc:rights>
+                    <dc:rights>public domain</dc:rights>
+                    <dc:source>Bibliothèque nationale de France. Département des Manuscrits. italien 1014</dc:source>
+                    <dc:title>Dante, Il Convito</dc:title>
+                    <dc:type>manuscript</dc:type>
+                    <dc:type>manuscrit</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>1</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2018/01/14</firstIndexationDate>
+                <highres>https://gallica.bnf.fr/ark:/12148/btv1b10033406t.highres</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>https://gallica.bnf.fr/ark:/12148/btv1b10033406t</link>
+                <lowres>https://gallica.bnf.fr/ark:/12148/btv1b10033406t.lowres</lowres>
+                <medres>https://gallica.bnf.fr/ark:/12148/btv1b10033406t.medres</medres>
+                <nqamoyen>0.0</nqamoyen>
+                <provenance>Gallica</provenance>
+                <thumbnail>https://gallica.bnf.fr/ark:/12148/btv1b10033406t.thumbnail</thumbnail>
+                <typedoc>manuscrits</typedoc>
+                <uri>btv1b10033406t</uri>
+            </srw:extraRecordData>
+        </srw:record>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:contributor>Charles de France (1446-1472 ; duc de Guyenne). Ancien possesseur</dc:contributor>
+                    <dc:contributor>Louis XI (1423-1483 ; roi de France). Ancien possesseur</dc:contributor>
+                    <dc:contributor>Librairie royale d'Amboise. Ancien possesseur</dc:contributor>
+                    <dc:contributor>Librairie royale de Blois. Ancien possesseur</dc:contributor>
+                    <dc:contributor>Librairie royale de Fontainebleau. Ancien possesseur</dc:contributor>
+                    <dc:creator>Dante Alighieri (1265-1321). Auteur du texte</dc:creator>
+                    <dc:creator>Colin d'Amiens. Enlumineur</dc:creator>
+                    <dc:date>1301-1400</dc:date>
+                    <dc:date>1461-1465</dc:date>
+                    <dc:description>Numérisation effectuée à partir d'un document original : Italien 72.</dc:description>
+                    <dc:description>Numérisation avant la restauration de 2018-2024.</dc:description>
+                    <dc:description>Inscriptions, début du XVIe siècle, au verso de la garde inférieure : "Serenissime et gloriosissime princeps" et au contreplat inférieur : "Fata regunt homines. Cedendum est ergo fatis".</dc:description>
+                    <dc:description>Lieu de copie : Florence</dc:description>
+                    <dc:format>Florence. - (copie) et. - Paris. - (décor). - Copié en littera textualis. - Les emplacements du décor (peintures et initiales), restés initialement vacants, ont été complétés par Colin d'Amiens, alias le Maître de Coetivy. Miniatures, initiales ornées. - Parchemin. - 89 ff. - 365 × 245 mm (just. 250 x 155 mm sur 2 colonnes). - 9 cahiers : 2 cahiers de 10 ff. (1-20) ; 1 cahier de 9 ff. (21-29 ; un onglet) ; 6 cahiers de 10 ff. (30-89), précédés et suivis d'1 f. de garde de parchemin.Réclames ; signatures.Nombreuses annotations marginales et interlinéaires, de plusieurs mains. Corrections textuelles avec une encre plus brune.Foliotation à l'encre noire, XIXe siècle. - Réglure légère à l'encre noire. - Reliure de velours brun sur ais de bois, traces de quatre boulons et d'un ombilic à chaque plat, de deux fermoirs en gouttière s'attachant à des pitons sur le plat inférieur, traces d'une étiquette au plat inférieur (France, vers 1500 pour la librairie royale de Blois). - tranches dorées et peintes (aux armes de. - Charles de France. - ?). - Estampille de la Bibliothèque royale au XVIIe siècle</dc:format>
+                    <dc:identifier>https://gallica.bnf.fr/ark:/12148/btv1b55013333r</dc:identifier>
+                    <dc:language>ita</dc:language>
+                    <dc:relation>Notice du catalogue : http://archivesetmanuscrits.bnf.fr/ark:/12148/cc9600w</dc:relation>
+                    <dc:rights>domaine public</dc:rights>
+                    <dc:rights>public domain</dc:rights>
+                    <dc:source>Bibliothèque nationale de France. Département des Manuscrits. Italien 72</dc:source>
+                    <dc:subject>Charles de France (1446-1472 ; duc de Guyenne)</dc:subject>
+                    <dc:title>Dante, Divina Comedia</dc:title>
+                    <dc:type>manuscript</dc:type>
+                    <dc:type>manuscrit</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>2</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2019/06/05</firstIndexationDate>
+                <highres>https://gallica.bnf.fr/ark:/12148/btv1b55013333r.highres</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>https://gallica.bnf.fr/ark:/12148/btv1b55013333r</link>
+                <lowres>https://gallica.bnf.fr/ark:/12148/btv1b55013333r.lowres</lowres>
+                <medres>https://gallica.bnf.fr/ark:/12148/btv1b55013333r.medres</medres>
+                <nqamoyen>0.0</nqamoyen>
+                <provenance>Gallica</provenance>
+                <thumbnail>https://gallica.bnf.fr/ark:/12148/btv1b55013333r.thumbnail</thumbnail>
+                <typedoc>manuscrits</typedoc>
+                <uri>btv1b55013333r</uri>
+            </srw:extraRecordData>
+        </srw:record>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:creator>Dante Alighieri (1265-1321). Auteur du texte</dc:creator>
+                    <dc:date>1490</dc:date>
+                    <dc:description>[Il convivio (italien)]</dc:description>
+                    <dc:format>181 p. ; in-4</dc:format>
+                    <dc:format>Nombre total de vues : 181</dc:format>
+                    <dc:identifier>https://gallica.bnf.fr/ark:/12148/bpt6k72589v</dc:identifier>
+                    <dc:identifier>NUMM-72589</dc:identifier>
+                    <dc:language>ita</dc:language>
+                    <dc:publisher>Francesco Bonaccorsi (Firenze)</dc:publisher>
+                    <dc:relation>Notice d'ensemble : http://catalogue.bnf.fr/ark:/12148/cb30299250v</dc:relation>
+                    <dc:relation>Notice d’oeuvre : http://catalogue.bnf.fr/ark:/12148/cb123030658</dc:relation>
+                    <dc:relation>Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb30299250v</dc:relation>
+                    <dc:rights>domaine public</dc:rights>
+                    <dc:rights>public domain</dc:rights>
+                    <dc:source>Bibliothèque nationale de France, département Fonds du service reproduction, Rés. Yd-208</dc:source>
+                    <dc:title>Convivio di Dante</dc:title>
+                    <dc:type>text</dc:type>
+                    <dc:type>monographie imprimée</dc:type>
+                    <dc:type>printed monograph</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>3</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2007/10/15</firstIndexationDate>
+                <highres>https://gallica.bnf.fr/ark:/12148/bpt6k72589v.highres</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>https://gallica.bnf.fr/ark:/12148/bpt6k72589v</link>
+                <lowres>https://gallica.bnf.fr/ark:/12148/bpt6k72589v.lowres</lowres>
+                <medres>https://gallica.bnf.fr/ark:/12148/bpt6k72589v.medres</medres>
+                <nqamoyen>0.0</nqamoyen>
+                <provenance>Gallica</provenance>
+                <thumbnail>https://gallica.bnf.fr/ark:/12148/bpt6k72589v.thumbnail</thumbnail>
+                <typedoc>monographies</typedoc>
+                <uri>bpt6k72589v</uri>
+            </srw:extraRecordData>
+        </srw:record>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:creator>Mucha, Alphonse (1860-1939). Dessinateur du modèle</dc:creator>
+                    <dc:date>1890</dc:date>
+                    <dc:format>1 est. ; 21 x 29 cm (im.)</dc:format>
+                    <dc:format>image/jpeg</dc:format>
+                    <dc:format>Nombre total de vues : 1</dc:format>
+                    <dc:identifier>https://gallica.bnf.fr/ark:/12148/btv1b8437236c</dc:identifier>
+                    <dc:language>fre</dc:language>
+                    <dc:language>français</dc:language>
+                    <dc:relation>Dante et Béatrice : drame lyrique en 4 actes / musique de Benjamin Godard. - Paris : Théâtre de l'opéra-comique, 13-05-1890</dc:relation>
+                    <dc:relation>Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb414156816</dc:relation>
+                    <dc:rights>domaine public</dc:rights>
+                    <dc:rights>public domain</dc:rights>
+                    <dc:source>Bibliothèque nationale de France, département Bibliothèque-musée de l'opéra, ESTAMPES SCENES Dante (7)</dc:source>
+                    <dc:subject>Gibert, Etienne (1859-1929 ; ténor) -- Portraits</dc:subject>
+                    <dc:subject>Scènes théâtrales -- 1870-1913</dc:subject>
+                    <dc:title>Dante Mr Gibert Dante (2ème acte) : [estampe] / [Mucha]</dc:title>
+                    <dc:type>image fixe</dc:type>
+                    <dc:type>image</dc:type>
+                    <dc:type>still image</dc:type>
+                    <dc:type>estampe</dc:type>
+                    <dc:type>engraving</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>4</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2011/07/18</firstIndexationDate>
+                <highres>https://gallica.bnf.fr/ark:/12148/btv1b8437236c.highres</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>https://gallica.bnf.fr/ark:/12148/btv1b8437236c</link>
+                <lowres>https://gallica.bnf.fr/ark:/12148/btv1b8437236c.lowres</lowres>
+                <medres>https://gallica.bnf.fr/ark:/12148/btv1b8437236c.medres</medres>
+                <nqamoyen>0.0</nqamoyen>
+                <provenance>Gallica</provenance>
+                <thumbnail>https://gallica.bnf.fr/ark:/12148/btv1b8437236c.thumbnail</thumbnail>
+                <typedoc>images</typedoc>
+                <uri>btv1b8437236c</uri>
+            </srw:extraRecordData>
+        </srw:record>
+        <srw:record>
+            <srw:recordSchema>http://www.openarchives.org/OAI/2.0/OAIdc.xsd</srw:recordSchema>
+            <srw:recordPacking>xml</srw:recordPacking>
+            <srw:recordData>
+                <oai_dc:dc>
+                    <dc:coverage>14 septembre 1321</dc:coverage>
+                    <dc:description>Référence bibliographique : Hennin, 59</dc:description>
+                    <dc:format>1 est.</dc:format>
+                    <dc:format>image/jpeg</dc:format>
+                    <dc:format>Nombre total de vues : 1</dc:format>
+                    <dc:identifier>https://gallica.bnf.fr/ark:/12148/btv1b8400098s</dc:identifier>
+                    <dc:identifier>IFN-8400098</dc:identifier>
+                    <dc:publisher>[Robert Boissard]</dc:publisher>
+                    <dc:relation>Notice de recueil : http://catalogue.bnf.fr/ark:/12148/cb41068546g</dc:relation>
+                    <dc:relation>Appartient à : [Recueil. Collection Michel Hennin. Estampes relatives à l'Histoire de France. Tome 1, Pièces 1 à 82, période : 481-1350]</dc:relation>
+                    <dc:relation>Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb414992675</dc:relation>
+                    <dc:rights>domaine public</dc:rights>
+                    <dc:rights>public domain</dc:rights>
+                    <dc:source>Bibliothèque nationale de France, département Estampes et photographie, RESERVE QB-201 (1)-FOL</dc:source>
+                    <dc:subject>Dante Alighieri (1265-1321) -- Portraits</dc:subject>
+                    <dc:subject>Portraits -- 14e siècle</dc:subject>
+                    <dc:title>Portrait de Dante : [estampe]</dc:title>
+                    <dc:type>image fixe</dc:type>
+                    <dc:type>image</dc:type>
+                    <dc:type>still image</dc:type>
+                    <dc:type>estampe</dc:type>
+                    <dc:type>engraving</dc:type>
+                </oai_dc:dc>
+            </srw:recordData>
+            <srw:recordIdentifier>ark</srw:recordIdentifier>
+            <srw:recordPosition>5</srw:recordPosition>
+            <srw:extraRecordData>
+                <epubFile></epubFile>
+                <firstIndexationDate>2010/07/12</firstIndexationDate>
+                <highres>https://gallica.bnf.fr/ark:/12148/btv1b8400098s.highres</highres>
+                <infoSupModifiable></infoSupModifiable>
+                <link>https://gallica.bnf.fr/ark:/12148/btv1b8400098s</link>
+                <lowres>https://gallica.bnf.fr/ark:/12148/btv1b8400098s.lowres</lowres>
+                <medres>https://gallica.bnf.fr/ark:/12148/btv1b8400098s.medres</medres>
+                <nqamoyen>0.0</nqamoyen>
+                <provenance>Gallica</provenance>
+                <thumbnail>https://gallica.bnf.fr/ark:/12148/btv1b8400098s.thumbnail</thumbnail>
+                <typedoc>images</typedoc>
+                <uri>btv1b8400098s</uri>
+            </srw:extraRecordData>
+        </srw:record>
+    </srw:records>
+    <srw:nextRecordPosition>7</srw:nextRecordPosition>
+</srw:searchRetrieveResponse>

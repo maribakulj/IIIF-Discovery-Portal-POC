@@ -1,27 +1,102 @@
+"""EuropeanaConnector against recorded responses of the Search API."""
+
 import asyncio
 
+import pytest
 from app.config.settings import settings
 from app.connectors.europeana import EuropeanaConnector
+from app.utils.errors import UpstreamError
+from recorded_web import (
+    EUROPEANA_ID,
+    EUROPEANA_ID_WITHOUT_MEDIA,
+    EUROPEANA_MANIFEST,
+    RecordedWeb,
+)
+
+API = "https://api.europeana.eu/"
 
 
-def test_europeana_search_returns_normalized_items_in_fixture_mode(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "europeana_use_fixtures", True)
+def _search(page: int = 1, page_size: int = 6):
+    return asyncio.run(EuropeanaConnector().search("dante", {}, page, page_size))
 
+
+@pytest.mark.usefixtures("europeana_key")
+def test_search_maps_the_recorded_records() -> None:
+    response = _search()
+
+    assert response.total_estimated == 12648
+    assert response.has_next_page is True
+    item = response.results[0]
+    assert item.id == f"europeana:{EUROPEANA_ID}"
+    assert item.title == "Dante"
+    assert item.creators == ["Zingarelli, Nicola"]
+    assert item.date_display == "1901/2000"
+    assert item.languages == ["it"]
+    assert item.institution == "Provincial Library Magna Capitana"
+    assert item.license == "http://rightsstatements.org/vocab/NoC-OKLR/1.0/"
+    assert item.manifest_url == EUROPEANA_MANIFEST
+    assert any(entry.object_type == "image" for entry in response.results)
+
+
+def test_api_key_never_leaves_the_connector(europeana_key: str) -> None:
+    """The ``guid`` served by Europeana carries the key of the caller."""
+
+    assert europeana_key not in _search().model_dump_json()
+
+
+@pytest.mark.usefixtures("europeana_key")
+def test_record_without_digital_object_has_no_manifest() -> None:
     connector = EuropeanaConnector()
-    response = asyncio.run(connector.search(query="dante", filters={}, page=1, page_size=10))
-
-    assert response.results
-    first = response.results[0]
-    assert first.source == "europeana"
-    assert first.id.startswith("europeana:")
-    assert first.manifest_url is not None
+    item = asyncio.run(connector.get_item(EUROPEANA_ID_WITHOUT_MEDIA))
+    assert item is not None
+    assert item.manifest_url is None
+    assert item.has_iiif_manifest is False
+    assert asyncio.run(connector.resolve_manifest(item=item, record_url=item.record_url)) is None
 
 
-def test_europeana_resolve_manifest_from_record_url() -> None:
+@pytest.mark.usefixtures("europeana_key")
+def test_pagination_stops_where_the_api_does(web: RecordedWeb) -> None:
+    last = _search(page=42, page_size=24)
+    assert last.has_next_page is False
+    assert web.asked("search.json")[-1].params["rows"] == "16"
+
+    beyond = _search(page=43, page_size=24)
+    assert web.asked("search.json")[-1].params["rows"] == "0"
+    assert beyond.has_next_page is False
+
+
+def test_missing_key_is_reported(web: RecordedWeb) -> None:
+    settings.europeana_api_key = ""
+    with pytest.raises(UpstreamError, match="CLAFOUTIS_EUROPEANA_API_KEY"):
+        _search()
+    report = asyncio.run(EuropeanaConnector().healthcheck())
+    assert report == {"status": "error", "reason": "missing_api_key"}
+    assert web.requests == []
+
+
+def test_failure_does_not_reveal_the_key(web: RecordedWeb, europeana_key: str) -> None:
+    web.reply(API, status=500)
+    with pytest.raises(UpstreamError) as caught:
+        _search()
+    assert europeana_key not in str(caught.value)
+
+
+@pytest.mark.usefixtures("europeana_key")
+def test_get_item_unknown() -> None:
     connector = EuropeanaConnector()
+    assert asyncio.run(connector.get_item("/0/unknown")) is None
+    assert asyncio.run(connector.get_item('x" OR "y')) is None
 
-    resolved = asyncio.run(
-        connector.resolve_manifest(record_url="https://www.europeana.eu/en/item/2021664/dante_ms_1")
-    )
 
-    assert resolved == "https://iiif.europeana.eu/presentation/2021664/dante_ms_1/manifest"
+@pytest.mark.parametrize(
+    ("url", "manifest"),
+    [
+        (f"https://www.europeana.eu/item{EUROPEANA_ID}", EUROPEANA_MANIFEST),
+        (f"https://www.europeana.eu/fr/item{EUROPEANA_ID}?q=dante", EUROPEANA_MANIFEST),
+        (EUROPEANA_MANIFEST, EUROPEANA_MANIFEST),
+        (f"https://example.org/item{EUROPEANA_ID}", None),
+        ("https://www.europeana.eu/fr/collections", None),
+    ],
+)
+def test_only_europeana_addresses_are_recognized(url: str, manifest: str | None) -> None:
+    assert asyncio.run(EuropeanaConnector().resolve_manifest(record_url=url)) == manifest

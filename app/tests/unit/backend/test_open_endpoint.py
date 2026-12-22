@@ -20,6 +20,7 @@ def test_open_returns_mirador_state_for_public_manifest() -> None:
         "https://gallica.bnf.fr/iiif/ark:/12148/x/manifest.json"
     )
     assert body["mirador_state"]["workspace"]["id"] == "default"
+    assert body["reader_url"].startswith("/reader?manifest=https%3A%2F%2Fgallica.bnf.fr")
 
 
 def test_open_dedupes_duplicate_urls() -> None:

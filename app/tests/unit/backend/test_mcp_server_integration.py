@@ -18,7 +18,6 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from app.config.settings import settings
 from app.connectors.mock_connector import MockConnector
 from app.connectors.registry import ConnectorRegistry
 
@@ -78,12 +77,8 @@ def test_call_list_sources_returns_structured_content() -> None:
     assert names == {"mock"}
 
 
-def test_call_search_items_with_filter_returns_structured_payload(monkeypatch) -> None:
+def test_call_search_items_with_filter_returns_structured_payload() -> None:
     from app.mcp.server import build_server
-
-    monkeypatch.setattr(settings, "gallica_use_fixtures", True)
-    monkeypatch.setattr(settings, "bodleian_use_fixtures", True)
-    monkeypatch.setattr(settings, "europeana_use_fixtures", True)
 
     server = build_server(registry=_isolated_registry())
     _, structured = asyncio.run(

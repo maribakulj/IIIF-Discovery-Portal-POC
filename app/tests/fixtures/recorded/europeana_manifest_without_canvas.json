@@ -1,0 +1,70 @@
+{
+  "@type" : "sc:Manifest",
+  "@id" : "https://iiif.europeana.eu/presentation/320/uuid_56b49544_f045_46ba_9073_d076a793c776/manifest",
+  "@context" : "http://iiif.io/api/presentation/2/context.json",
+  "label" : [ {
+    "@language" : "cs",
+    "@value" : "Atlas"
+  }, {
+    "@language" : "en",
+    "@value" : "Atlas"
+  }, {
+    "@value" : "Atlas"
+  } ],
+  "metadata" : [ {
+    "label" : "date",
+    "value" : [ {
+      "@language" : "cs",
+      "@value" : "1690-1700"
+    }, {
+      "@value" : "#1690%2F1700"
+    }, {
+      "@language" : "en",
+      "@value" : "1690-1700"
+    }, {
+      "@value" : "1690-1700"
+    } ]
+  }, {
+    "label" : "type",
+    "value" : [ {
+      "@language" : "cs",
+      "@value" : "model:monograph"
+    }, {
+      "@language" : "en",
+      "@value" : "model: monograph"
+    }, {
+      "@value" : "model:monograph"
+    } ]
+  }, {
+    "label" : "language",
+    "value" : [ {
+      "@value" : "lat"
+    }, {
+      "@value" : "lat"
+    } ]
+  } ],
+  "thumbnail" : {
+    "@type" : "dctypes:Image",
+    "@id" : "https://api.europeana.eu/thumbnail/v2/url.json?uri=https%3A%2F%2Fcdk.lib.cas.cz%2Fsearch%2Fimg%3Fpid%3Duuid%3A56b49544-f045-46ba-9073-d076a793c776%26stream%3DIMG_FULL%26action%3DTRANSCODE%26outputFormat%3DPNG&type=TEXT"
+  },
+  "license" : "http://creativecommons.org/publicdomain/mark/1.0/",
+  "logo" : "https://style.europeana.eu/images/europeana-logo-default.png",
+  "seeAlso" : [ {
+    "@id" : "https://api.europeana.eu/record/320/uuid_56b49544_f045_46ba_9073_d076a793c776.json-ld",
+    "format" : "application/ld+json",
+    "profile" : "http://www.europeana.eu/schemas/edm/"
+  }, {
+    "@id" : "https://api.europeana.eu/record/320/uuid_56b49544_f045_46ba_9073_d076a793c776.json",
+    "format" : "application/json",
+    "profile" : "http://www.europeana.eu/schemas/edm/"
+  }, {
+    "@id" : "https://api.europeana.eu/record/320/uuid_56b49544_f045_46ba_9073_d076a793c776.rdf",
+    "format" : "application/rdf+xml",
+    "profile" : "http://www.europeana.eu/schemas/edm/"
+  } ],
+  "service" : {
+    "@context" : "http://iiif.io/api/search/1/context.json",
+    "@id" : "https://iiif.europeana.eu/presentation/320/uuid_56b49544_f045_46ba_9073_d076a793c776/search",
+    "profile" : "http://iiif.io/api/search/1/search"
+  }
+}

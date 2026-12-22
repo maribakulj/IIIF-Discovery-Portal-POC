@@ -12,7 +12,8 @@ def test_importing_main_with_descriptive_env_values_does_not_crash() -> None:
 
     env = os.environ.copy()
     env["CLAFOUTIS_SERVE_FRONTEND"] = "Serve the built frontend from the backend"
-    env["CLAFOUTIS_BODLEIAN_USE_FIXTURES"] = "Use fixture data for Bodleian connector to keep the demo stable"
+    env["CLAFOUTIS_BODLEIAN_USE_FIXTURES"] = "Use fixture data for Bodleian connector"
+    env["HF_TOKEN"] = "hf-secret-token"
 
     completed = subprocess.run(
         [sys.executable, "-c", "from app.main import app; print(app.title)"],
@@ -25,3 +26,5 @@ def test_importing_main_with_descriptive_env_values_does_not_crash() -> None:
 
     assert completed.returncode == 0, completed.stderr
     assert "Clafoutis Backend" in completed.stdout
+    assert "CLAFOUTIS_BODLEIAN_USE_FIXTURES is ignored" in completed.stderr
+    assert "hf-secret-token" not in completed.stderr

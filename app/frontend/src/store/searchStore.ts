@@ -9,7 +9,8 @@ interface SearchState {
   query: string
   filters: SearchFilters
   results: NormalizedItem[]
-  selectedForComparison: string[]
+  /** Whole items, not ids: the selection outlives the page of results it comes from. */
+  selectedForComparison: NormalizedItem[]
   page: number
   pageSize: number
   hasNextPage: boolean
@@ -27,7 +28,7 @@ interface SearchState {
     partialFailures: PartialFailure[]
     sourcesUsed: string[]
   }) => void
-  toggleCompareSelection: (itemId: string) => void
+  toggleCompareSelection: (item: NormalizedItem) => void
   clearCompareSelection: () => void
 }
 
@@ -48,14 +49,11 @@ export const useSearchStore = create<SearchState>((set) => ({
   setPage: (page) => set({ page }),
   setPageMeta: ({ page, hasNextPage, totalEstimated, partialFailures, sourcesUsed }) =>
     set({ page, hasNextPage, totalEstimated, partialFailures, sourcesUsed }),
-  toggleCompareSelection: (itemId) =>
+  toggleCompareSelection: (item) =>
     set((state) => {
-      const isSelected = state.selectedForComparison.includes(itemId)
-      return {
-        selectedForComparison: isSelected
-          ? state.selectedForComparison.filter((id) => id !== itemId)
-          : [...state.selectedForComparison, itemId],
-      }
+      const others = state.selectedForComparison.filter(({ id }) => id !== item.id)
+      const isSelected = others.length < state.selectedForComparison.length
+      return { selectedForComparison: isSelected ? others : [...others, item] }
     }),
   clearCompareSelection: () => set({ selectedForComparison: [] }),
 }))

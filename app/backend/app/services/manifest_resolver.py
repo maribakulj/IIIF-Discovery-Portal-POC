@@ -1,32 +1,39 @@
 """Service responsible for manifest resolution through connectors."""
 
-from typing import Literal
-
 from app.connectors.registry import ConnectorRegistry
 from app.models.manifest_models import ResolveManifestRequest, ResolveManifestResponse
 from app.utils.errors import NotFoundError
-from app.utils.ids import make_global_id
+from app.utils.manifest_verifier import ManifestVerifier
 
 
 class ManifestResolver:
-    """Resolve manifests by delegating to source connectors."""
+    """Find manifests through the source connectors, then check them."""
 
-    def __init__(self, registry: ConnectorRegistry) -> None:
+    def __init__(self, registry: ConnectorRegistry, verifier: ManifestVerifier) -> None:
         self._registry = registry
+        self._verifier = verifier
 
     async def resolve(self, request: ResolveManifestRequest) -> ResolveManifestResponse:
-        """Resolve manifest URL for a source item identifier."""
+        """Return the checked manifest of a source item."""
 
         if not self._registry.has(request.source):
             raise NotFoundError(f"Unknown source '{request.source}'")
         connector = self._registry.get(request.source)
         item = await connector.get_item(request.source_item_id)
         manifest_url = await connector.resolve_manifest(item=item, record_url=request.record_url)
-        status: Literal["resolved", "not_found"] = "resolved" if manifest_url else "not_found"
-        method = "metadata" if manifest_url else None
-        return ResolveManifestResponse(manifest_url=manifest_url, status=status, method=method)
+        if manifest_url is None:
+            message = "objet introuvable" if item is None else "la source n'annonce aucun manifeste"
+            return ResolveManifestResponse(status="not_found", message=message)
 
-    async def openable_global_id(self, source: str, source_item_id: str) -> str:
-        """Return deterministic global id associated to manifest operation."""
-
-        return make_global_id(source, source_item_id)
+        check = await self._verifier.verify(
+            manifest_url, min_interval_seconds=connector.manifest_check_interval_seconds
+        )
+        if check.status == "invalid":
+            return ResolveManifestResponse(status="not_found", message=check.message)
+        return ResolveManifestResponse(
+            manifest_url=manifest_url,
+            status="resolved" if check.status == "verified" else "unverified",
+            method="metadata" if item is not None else "record_url",
+            canvas_count=check.canvas_count,
+            message=check.message,
+        )

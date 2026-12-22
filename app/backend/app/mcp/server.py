@@ -13,7 +13,7 @@ The server can run over three MCP transports:
 Console scripts::
 
     clafoutis-mcp              # stdio (default)
-    clafoutis-mcp-http         # streamable HTTP (0.0.0.0:8765 by default)
+    clafoutis-mcp-http         # streamable HTTP (127.0.0.1:8765 by default)
 
 All three transports are served by the same :class:`FastMCP` instance
 built by :func:`build_server`, which delegates to
@@ -24,7 +24,6 @@ services as the REST layer (specs §13).
 
 import json
 import logging
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
@@ -43,7 +42,8 @@ else:
     except ImportError:  # pragma: no cover - unit-tested via build_server guard
         Context = None  # type: ignore[assignment,misc]
 
-from app.api.dependencies import get_registry
+from app.api.dependencies import get_manifest_verifier, get_registry
+from app.config.settings import settings
 from app.connectors.registry import ConnectorRegistry
 from app.mcp.tools import MCPTools
 from app.models.import_models import ImportResponse
@@ -58,7 +58,7 @@ from app.models.search_models import (
 )
 from app.models.source_models import SourcesResponse
 from app.utils.error_sanitizer import sanitize_error_message
-from app.utils.errors import AppError, BadRequestError, NotFoundError
+from app.utils.errors import AppError, BadRequestError, NotFoundError, UpstreamError
 from app.utils.http_client import reset_shared_client
 
 logger = logging.getLogger(__name__)
@@ -71,13 +71,18 @@ results that embed IIIF manifest URLs ready to open in Mirador.
 
 Pick the right tool:
 - search_items: free-text query across sources. Use filters.has_iiif_manifest=true
-  when you only want items that can be viewed in Mirador.
+  when you only want items announced with a manifest. partial_failures names the
+  sources that did not answer: say so instead of concluding that nothing exists.
 - list_sources: discover which sources are registered and healthy.
 - get_item: fetch a single normalized item by "source:source_item_id".
-- resolve_manifest: best-effort IIIF manifest URL for a known item.
-- open_in_mirador: turn a list of manifest URLs into a shareable workspace
-  state (SSRF-validated, deduplicated, capped at 16 entries).
-- import_url: validate a free-form URL and try to resolve a manifest.
+- resolve_manifest: download and check the manifest of a known item. "resolved"
+  means it was read, "unverified" that its server could not be asked.
+- open_in_mirador: get reader_url, a link that opens up to 16 manifests side by
+  side in the web reader. Give that link to the user.
+- import_url: find and check the manifest behind a free-form URL.
+
+Manifest URLs in search results are announced by the source, not checked. Call
+resolve_manifest before asserting that an item can be read.
 
 Prefer the `clafoutis://sources` resource for catalogue browsing and the
 `clafoutis://item/{global_id}` template for one-off reads.
@@ -96,6 +101,8 @@ def _mcp_error_from(exc: Exception) -> Exception:
         tag = "bad_request"
     elif isinstance(exc, NotFoundError):
         tag = "not_found"
+    elif isinstance(exc, UpstreamError):
+        tag = "source_unavailable"
     elif isinstance(exc, AppError):
         tag = "application_error"
     else:
@@ -186,7 +193,7 @@ def _register_tools(server: Any, tools: MCPTools) -> None:  # noqa: C901 - tool 
         source_item_id: str,
         record_url: str | None = None,
     ) -> ResolveManifestResponse:
-        """Resolve a IIIF manifest URL for a known item."""
+        """Find the IIIF manifest of a known item and check that it can be read."""
 
         try:
             return await tools.resolve_manifest(
@@ -199,7 +206,7 @@ def _register_tools(server: Any, tools: MCPTools) -> None:  # noqa: C901 - tool 
     async def open_in_mirador(
         manifest_urls: list[str], workspace: str = "default"
     ) -> OpenInMiradorResponse:
-        """Return a shareable Mirador workspace state for a list of manifest URLs.
+        """Return a link (reader_url) opening these manifests in the web reader.
 
         Every URL is validated against SSRF rules (HTTPS/HTTP only, no private
         or loopback hosts, no credentials). Duplicate URLs collapse to one.
@@ -220,7 +227,7 @@ def _register_tools(server: Any, tools: MCPTools) -> None:  # noqa: C901 - tool 
 
     @server.tool(annotations=read_only)
     async def import_url(url: str) -> ImportResponse:
-        """Validate a free-form URL and attempt manifest resolution."""
+        """Find the source, item and checked manifest behind a free-form URL."""
 
         try:
             return await tools.import_url(url)
@@ -343,6 +350,32 @@ def _register_prompts(server: Any) -> None:
         )
 
 
+_LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def _split(value: str) -> list[str]:
+    return [entry.strip() for entry in value.split(",") if entry.strip()]
+
+
+def _transport_security() -> Any:
+    """Accept local clients and the hosts and origins named in the settings."""
+
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    local = ["127.0.0.1", "localhost", "[::1]"]
+    named = _split(settings.mcp_allowed_hosts)
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        # Clients leave out the default port, hence both forms.
+        allowed_hosts=[entry for host in [*local, *named] for entry in (host, f"{host}:*")],
+        allowed_origins=[
+            *(f"http://{host}:*" for host in local),
+            *(f"https://{host}" for host in named),
+            *_split(settings.mcp_allowed_origins),
+        ],
+    )
+
+
 def build_server(registry: ConnectorRegistry | None = None):
     """Build a FastMCP server wired to Clafoutis tools, resources and prompts.
 
@@ -358,11 +391,16 @@ def build_server(registry: ConnectorRegistry | None = None):
             "Install with: pip install -e '.[mcp]'"
         ) from err
 
-    tools = MCPTools(registry or get_registry())
+    tools = MCPTools(registry or get_registry(), get_manifest_verifier())
+    # Host, port and accepted Host headers go together: FastMCP derives its
+    # DNS-rebinding protection from the host given here, not from a later change.
     server = FastMCP(
         "clafoutis",
         instructions=SERVER_INSTRUCTIONS,
         lifespan=_lifespan,
+        host=settings.mcp_host,
+        port=settings.mcp_port,
+        transport_security=_transport_security(),
     )
     _register_tools(server, tools)
     _register_resources(server, tools)
@@ -382,18 +420,18 @@ def run_stdio() -> None:
 def run_http() -> None:
     """Console script entry point: run the server over streamable HTTP.
 
-    Reads ``CLAFOUTIS_MCP_HOST`` and ``CLAFOUTIS_MCP_PORT`` to bind.
-    Defaults to ``0.0.0.0:8765`` so the server is reachable from a
-    container orchestrator. Suitable for hosted deployments.
+    ``CLAFOUTIS_MCP_HOST`` and ``CLAFOUTIS_MCP_PORT`` choose where to listen
+    (``127.0.0.1:8765`` by default). Behind a public name, list it in
+    ``CLAFOUTIS_MCP_ALLOWED_HOSTS``: requests for any other host are refused.
     """
 
-    host = os.environ.get("CLAFOUTIS_MCP_HOST", "0.0.0.0")
-    port = int(os.environ.get("CLAFOUTIS_MCP_PORT", "8765"))
-    server = build_server()
-    # FastMCP exposes server.settings for host/port; set before run().
-    server.settings.host = host
-    server.settings.port = port
-    server.run("streamable-http")
+    if settings.mcp_host not in _LOCAL_HOSTS and not _split(settings.mcp_allowed_hosts):
+        logger.warning(
+            "Listening on %s but answering local clients only: set "
+            "CLAFOUTIS_MCP_ALLOWED_HOSTS to the public host name(s) of this server.",
+            settings.mcp_host,
+        )
+    build_server().run("streamable-http")
 
 
 if __name__ == "__main__":  # pragma: no cover

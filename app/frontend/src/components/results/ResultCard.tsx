@@ -5,8 +5,8 @@ import type { NormalizedItem } from '../../types/normalized'
 interface ResultCardProps {
   item: NormalizedItem
   selected: boolean
-  onToggleCompare: (itemId: string) => void
-  onPrepareRead: (item: NormalizedItem) => void
+  onToggleCompare: (item: NormalizedItem) => void
+  onRead: (item: NormalizedItem) => void
 }
 
 function Badge({ children, tone = 'slate' }: { children: React.ReactNode; tone?: 'slate' | 'emerald' | 'indigo' }) {
@@ -26,7 +26,7 @@ export const ResultCard = memo(function ResultCard({
   item,
   selected,
   onToggleCompare,
-  onPrepareRead,
+  onRead,
 }: ResultCardProps) {
   const [thumbFailed, setThumbFailed] = useState(false)
 
@@ -59,7 +59,10 @@ export const ResultCard = memo(function ResultCard({
         )}
       </div>
 
-      <h3 className="line-clamp-2 text-sm font-semibold">{item.title}</h3>
+      <div>
+        <h3 className="line-clamp-2 text-sm font-semibold">{item.title}</h3>
+        {item.subtitle && <p className="line-clamp-1 text-xs text-slate-500">{item.subtitle}</p>}
+      </div>
 
       <dl className="space-y-0.5 text-xs text-slate-600">
         <div className="flex gap-1">
@@ -97,20 +100,20 @@ export const ResultCard = memo(function ResultCard({
           disabled={!canRead}
           aria-label={
             canRead
-              ? `Préparer la lecture de ${item.title}`
+              ? `Lire ${item.title} dans Mirador`
               : `Aucun manifest disponible pour ${item.title}`
           }
           title={canRead ? undefined : 'Aucun manifest IIIF disponible'}
-          onClick={() => onPrepareRead(item)}
+          onClick={() => onRead(item)}
         >
-          Préparer lecture
+          Lire
         </button>
         <button
           className="rounded border border-slate-300 px-2 py-1 text-xs disabled:text-slate-400"
           type="button"
           disabled={!canRead}
           aria-label={selected ? `Retirer ${item.title} de la comparaison` : `Comparer ${item.title}`}
-          onClick={() => onToggleCompare(item.id)}
+          onClick={() => onToggleCompare(item)}
         >
           {selected ? 'Retirer comparaison' : 'Comparer'}
         </button>

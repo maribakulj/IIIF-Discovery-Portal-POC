@@ -11,3 +11,7 @@ class NotFoundError(AppError):
 
 class BadRequestError(AppError):
     """Raised when user input is invalid for business logic."""
+
+
+class UpstreamError(AppError):
+    """Raised when an external source could not answer (outage, quota, refusal)."""
