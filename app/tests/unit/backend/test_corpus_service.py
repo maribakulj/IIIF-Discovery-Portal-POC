@@ -137,6 +137,22 @@ def test_latest_decision_applies_and_the_earlier_ones_are_kept(corpora: CorpusSe
     assert _rows(corpora, "SELECT count(*) FROM decision") == [(2,)]
 
 
+def test_records_of_one_object_are_kept_and_linked(
+    corpora: CorpusService, web: RecordedWeb
+) -> None:
+    """Two records of one volume: neither may vanish, and a decision is about one."""
+
+    web.reply("https://api.europeana.eu/", recorded("europeana_search_creator_uris.json"))
+    result = _search(corpora, sources=["europeana"], page_size=4)
+    assert len(result.items) == 4
+
+    first, second, *_ = asyncio.run(corpora.show("Dante")).items
+    assert (first.same_object, second.same_object) == ([second.id], [first.id])
+    asyncio.run(corpora.decide("Dante", [first.id], "retained", "édition de 1874"))
+    summary = asyncio.run(corpora.show("Dante")).summary
+    assert (summary.retained, summary.undecided) == (1, 3)
+
+
 def test_decision_about_an_item_never_found_records_nothing(corpora: CorpusService) -> None:
     _search(corpora)
     with pytest.raises(BadRequestError, match="gallica:ark:/12148/x"):

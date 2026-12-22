@@ -71,6 +71,13 @@ class CorpusItem(BaseModel):
     record_url: str | None = None
     manifest_url: str | None = Field(default=None, description="Announced, not checked.")
     found_by: list[int] = Field(default_factory=list, description="Searches that returned it.")
+    same_object: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Other items of the corpus with the same manifest: the same digitised object."
+            " A decision applies to one item only."
+        ),
+    )
     decision: CorpusDecision | None = None
 
 

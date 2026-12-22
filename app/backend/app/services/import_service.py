@@ -74,9 +74,7 @@ class ImportService:
         if manifest_url is None:
             response.message = item_problem or "la source n'annonce aucun manifeste pour cet objet"
             return response
-        check = await self._verifier.verify(
-            manifest_url, min_interval_seconds=connector.manifest_check_interval_seconds
-        )
+        check = await self._verifier.verify(manifest_url)
         response.manifest_status = check.status
         response.canvas_count = check.canvas_count
         response.message = check.message or item_problem

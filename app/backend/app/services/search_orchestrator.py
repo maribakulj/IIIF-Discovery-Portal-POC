@@ -21,10 +21,15 @@ class SearchOrchestrator:
     """Coordinate multi-source search with partial failure tolerance."""
 
     def __init__(
-        self, registry: ConnectorRegistry, *, timeout_seconds: float | None = None
+        self,
+        registry: ConnectorRegistry,
+        *,
+        timeout_seconds: float | None = None,
+        deduplicate: bool = True,
     ) -> None:
         self._registry = registry
         self._timeout_seconds = timeout_seconds
+        self._deduplicate = deduplicate
 
     async def search(self, request: SearchRequest) -> SearchResponse:
         """Run federated search across selected connectors and merge results.
@@ -85,7 +90,8 @@ class SearchOrchestrator:
             item for item in merged_results if _matches_filters(item, request.filters)
         ]
         merged_results = _rerank(merged_results)
-        merged_results = _deduplicate(merged_results)
+        if self._deduplicate:
+            merged_results = _deduplicate(merged_results)
 
         return SearchResponse(
             query=request.query,

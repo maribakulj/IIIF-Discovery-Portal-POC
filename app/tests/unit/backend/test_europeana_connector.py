@@ -1,15 +1,18 @@
 """EuropeanaConnector against recorded responses of the Search API."""
 
 import asyncio
+import json
 
 import pytest
 from app.config.settings import settings
 from app.connectors.europeana import EuropeanaConnector
 from app.utils.errors import UpstreamError
+from app.utils.holder_manifests import holder_manifest_url
 from recorded_web import (
     EUROPEANA_ID,
     EUROPEANA_ID_WITHOUT_MEDIA,
     EUROPEANA_MANIFEST,
+    GALLICA_MANIFEST,
     RecordedWeb,
     recorded,
 )
@@ -48,6 +51,46 @@ def test_authority_uri_is_not_shown_as_a_creator(web: RecordedWeb) -> None:
     assert unnamed.normalization_warnings == ["creator_without_name"]
     assert named.creators == ["Dante <Alighieri>"]
     assert named.normalization_warnings == []
+
+
+@pytest.mark.usefixtures("europeana_key")
+def test_manifest_of_the_holding_library_is_preferred(web: RecordedWeb) -> None:
+    """Europeana gives one image of this volume, its library all 454."""
+
+    payload = json.loads(recorded("europeana_search_creator_uris.json"))
+    first, *_ = payload["items"]
+    assert first["edmIsShownAt"] == ["http://mdz-nbn-resolving.de/urn:nbn:de:bvb:12-bsb11319984-3"]
+    web.reply(API, json.dumps(payload))
+    item = _search(page_size=4).results[0]
+    assert item.manifest_url == (
+        "https://api.digitale-sammlungen.de/iiif/presentation/v2/bsb11319984/manifest"
+    )
+    assert item.has_iiif_manifest is True
+
+    first["type"] = "SOUND"
+    web.reply(API, json.dumps(payload))
+    item = _search(page_size=4).results[0]
+    assert item.manifest_url == f"https://iiif.europeana.eu/presentation{first['id']}/manifest"
+
+
+@pytest.mark.parametrize(
+    ("page", "manifest"),
+    [
+        ("https://gallica.bnf.fr/ark:/12148/btv1b55002481n", GALLICA_MANIFEST),
+        ("https://gallica.bnf.fr/ark:/12148/btv1b55002481n/f12", None),
+        ("https://gallica.bnf.fr.example.org/ark:/12148/btv1b55002481n", None),
+        (
+            "http://mdz-nbn-resolving.de/urn:nbn:de:bvb:12-bsb00066631-6%20"
+            "http://mdz-nbn-resolving.de/urn:nbn:de:bvb:12-bsb10686615-0",
+            None,
+        ),
+        (None, None),
+    ],
+)
+def test_only_the_address_of_one_whole_object_gives_a_manifest(
+    page: str | None, manifest: str | None
+) -> None:
+    assert holder_manifest_url(page) == manifest
 
 
 def test_api_key_never_leaves_the_connector(europeana_key: str) -> None:
