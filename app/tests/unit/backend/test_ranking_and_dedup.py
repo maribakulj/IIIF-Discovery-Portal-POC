@@ -86,17 +86,27 @@ def test_items_sharing_manifest_url_are_deduplicated() -> None:
     assert response.results[0].source == "a"
 
 
-def test_items_with_same_normalized_title_and_date_are_weakly_deduplicated() -> None:
+def test_distinct_items_with_the_same_title_and_date_are_kept() -> None:
+    """A library holds many books of hours from the same century."""
+
     a = _FixedConnector(
         "a",
-        [_item(source="a", item_id="1", title="La Divine Comédie", date="1898", score=0.9)],
+        [
+            _item(source="a", item_id=str(n), title="Book of Hours", date="15th century")
+            for n in range(3)
+        ],
     )
-    b = _FixedConnector(
-        "b",
-        [_item(source="b", item_id="2", title="La  divine  comedie!!", date="1898", score=0.3)],
-    )
+    b = _FixedConnector("b", [_item(source="b", item_id="1", title="Book of hours", date="15th century")])
 
     response = asyncio.run(_orchestrator(a, b).search(SearchRequest(query="q")))
+    assert len(response.results) == 4
+
+
+def test_same_item_listed_twice_by_its_source_appears_once() -> None:
+    item = _item(source="a", item_id="1", title="X")
+    response = asyncio.run(
+        _orchestrator(_FixedConnector("a", [item, item])).search(SearchRequest(query="q"))
+    )
     assert len(response.results) == 1
 
 

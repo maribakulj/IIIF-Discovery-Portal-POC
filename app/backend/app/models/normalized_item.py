@@ -24,7 +24,9 @@ class NormalizedItem(BaseModel):
 
     # Core bibliographic metadata.
     title: str
-    subtitle: str | None = None
+    subtitle: str | None = Field(
+        default=None, description="Detail telling apart items of the same title, e.g. the shelfmark."
+    )
     creators: list[str] = Field(default_factory=list)
     date_display: str | None = None
     date_sort: str | None = None
@@ -42,7 +44,13 @@ class NormalizedItem(BaseModel):
     thumbnail_url: str | None = None
     preview_image_url: str | None = None
     record_url: str | None = None
-    manifest_url: str | None = None
+    manifest_url: str | None = Field(
+        default=None,
+        description=(
+            "IIIF manifest announced by, or derived from, the source. It is not "
+            "downloaded during a search: resolve-manifest and import check it."
+        ),
+    )
     iiif_image_service_url: str | None = None
 
     # Capability signals.

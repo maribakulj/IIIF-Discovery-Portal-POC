@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 
+import httpx
 import pytest
 
 pytest.importorskip("mcp")
@@ -48,9 +49,14 @@ def http_server() -> subprocess.Popen:
     env = os.environ.copy()
     env["CLAFOUTIS_MCP_HOST"] = "127.0.0.1"
     env["CLAFOUTIS_MCP_PORT"] = str(port)
-    env["CLAFOUTIS_GALLICA_USE_FIXTURES"] = "true"
-    env["CLAFOUTIS_BODLEIAN_USE_FIXTURES"] = "true"
-    env["CLAFOUTIS_EUROPEANA_USE_FIXTURES"] = "true"
+    env["CLAFOUTIS_MCP_ALLOWED_HOSTS"] = "mcp.example.org"
+    # The server runs in its own process: the fictional source replaces the remote
+    # ones, whose addresses lead nowhere.
+    env["CLAFOUTIS_ENABLE_MOCK_SOURCE"] = "true"
+    env["CLAFOUTIS_GALLICA_API_BASE_URL"] = "http://127.0.0.1:9"
+    env["CLAFOUTIS_BODLEIAN_API_BASE_URL"] = "http://127.0.0.1:9"
+    env["CLAFOUTIS_EUROPEANA_API_KEY"] = ""
+    env["NO_PROXY"] = "127.0.0.1"
     process = subprocess.Popen(
         [sys.executable, "-c", "from app.mcp.server import run_http; run_http()"],
         env=env,
@@ -93,9 +99,42 @@ def test_streamable_http_transport_roundtrip(http_server: subprocess.Popen) -> N
             )
 
             result = await session.call_tool(
-                "search_items", {"query": "book", "page_size": 3}
+                "search_items", {"query": "book", "page_size": 3, "sources": ["mock"]}
             )
             assert result.structuredContent is not None
             assert "results" in result.structuredContent
 
     asyncio.run(check())
+
+
+@pytest.mark.parametrize(
+    ("host", "accepted"),
+    [
+        ("127.0.0.1", True),
+        ("mcp.example.org", True),
+        ("mcp.example.org:443", True),
+        ("other.example.org", False),
+    ],
+)
+def test_only_named_hosts_are_answered(
+    http_server: subprocess.Popen, host: str, accepted: bool
+) -> None:
+    """A public deployment answers under its own name, and under no other."""
+
+    initialize = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": {"name": "test", "version": "0"},
+        },
+    }
+    response = httpx.post(
+        f"http://127.0.0.1:{http_server.port}/mcp",  # type: ignore[attr-defined]
+        json=initialize,
+        headers={"Host": host, "Accept": "application/json, text/event-stream"},
+        timeout=10,
+    )
+    assert response.status_code == (200 if accepted else 421)

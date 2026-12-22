@@ -16,6 +16,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# gallica-sdk is installed from its Git repository (see pyproject.toml).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git \
+ && rm -rf /var/lib/apt/lists/*
+
 # Upgrade pip in its own cached layer.
 RUN pip install --upgrade pip
 

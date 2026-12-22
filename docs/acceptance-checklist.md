@@ -24,7 +24,8 @@
 
 - [ ] Interface `BaseConnector` respectée.
 - [ ] Mapping vers `NormalizedItem` validé.
-- [ ] Mode fixture/mock disponible selon besoin.
+- [ ] Source en échec signalée, jamais remplacée par des données fictives.
+- [ ] Tests sur de vraies réponses enregistrées.
 - [ ] Test unitaire de normalisation.
 - [ ] Test d’échec partiel.
 

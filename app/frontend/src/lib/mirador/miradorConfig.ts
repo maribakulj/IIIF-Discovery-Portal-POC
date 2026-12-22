@@ -27,6 +27,9 @@ interface MiradorConfig {
   sideBarOpenByDefault: boolean
 }
 
+/** Mirador finds its container by this id: the element must carry it. */
+export const MIRADOR_CONTAINER_ID = 'mirador-root'
+
 /**
  * Build a minimal Mirador config focused on reading provided manifests.
  */
@@ -38,7 +41,7 @@ export function buildMiradorConfig({
   const windows = manifestUrls.map((manifestId) => ({ manifestId }))
 
   return {
-    id: 'mirador-root',
+    id: MIRADOR_CONTAINER_ID,
     windows,
     catalog: manifestUrls.map((manifestId) => ({ manifestId })),
     workspace: {

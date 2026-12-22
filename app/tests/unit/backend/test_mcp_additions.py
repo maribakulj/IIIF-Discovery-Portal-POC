@@ -98,12 +98,7 @@ def test_search_items_emits_progress_and_info_via_context() -> None:
     progress calls through a handler we can stub.
     """
 
-    from app.config.settings import settings
     from app.mcp.server import build_server
-
-    settings.gallica_use_fixtures = True
-    settings.bodleian_use_fixtures = True
-    settings.europeana_use_fixtures = True
 
     server = build_server(registry=_registry())
 

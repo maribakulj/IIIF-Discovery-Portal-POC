@@ -64,5 +64,8 @@ export interface ImportResponse {
   detected_source: string | null
   record_url: string | null
   manifest_url: string | null
+  manifest_status: 'verified' | 'unverified' | 'invalid' | null
+  canvas_count: number | null
+  message: string | null
   item: NormalizedItem | null
 }

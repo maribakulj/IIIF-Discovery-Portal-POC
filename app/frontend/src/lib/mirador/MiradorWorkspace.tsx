@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { buildMiradorConfig } from './miradorConfig'
+import { MIRADOR_CONTAINER_ID, buildMiradorConfig } from './miradorConfig'
 
 export interface MiradorWorkspaceProps {
   manifestUrls: string[]
@@ -10,7 +10,8 @@ export interface MiradorWorkspaceProps {
 }
 
 interface MiradorModule {
-  viewer: (config: unknown, container: HTMLElement) => {
+  viewer: (config: unknown) => {
+    unmount?: () => void
     store?: {
       getState: () => unknown
       subscribe: (listener: () => void) => () => void
@@ -50,6 +51,7 @@ export function MiradorWorkspace({
 
     let isMounted = true
     let unsubscribe: (() => void) | undefined
+    let unmount: (() => void) | undefined
     setIsLoading(true)
 
     async function mountMirador() {
@@ -67,8 +69,8 @@ export function MiradorWorkspace({
           showMetadata,
         })
 
-        container.innerHTML = ''
-        const instance = mirador.viewer(config, container)
+        const instance = mirador.viewer(config)
+        unmount = () => instance.unmount?.()
 
         if (instance.store) {
           unsubscribe = instance.store.subscribe(() => {
@@ -93,9 +95,7 @@ export function MiradorWorkspace({
     return () => {
       isMounted = false
       unsubscribe?.()
-      if (container) {
-        container.innerHTML = ''
-      }
+      unmount?.()
     }
   }, [stableUrls, initialView, showMetadata])
 
@@ -107,18 +107,20 @@ export function MiradorWorkspace({
     )
   }
 
-  if (loadError) {
-    return (
-      <div className="rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-700">
-        Impossible de charger Mirador : {loadError}
-      </div>
-    )
-  }
-
   return (
     <>
       {isLoading && <p className="text-sm text-slate-600">Chargement de Mirador...</p>}
-      <div ref={containerRef} className="min-h-[70vh] rounded-md border border-slate-200 bg-white" />
+      {loadError && (
+        <div role="alert" className="rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-700">
+          Impossible de charger Mirador : {loadError}
+        </div>
+      )}
+      {/* Mirador is absolutely positioned: without "relative" it covers the whole page. */}
+      <div
+        ref={containerRef}
+        id={MIRADOR_CONTAINER_ID}
+        className="relative h-[75vh] min-h-[480px] overflow-hidden rounded-md border border-slate-200 bg-white"
+      />
     </>
   )
 }

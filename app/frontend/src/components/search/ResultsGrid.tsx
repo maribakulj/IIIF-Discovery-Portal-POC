@@ -3,16 +3,16 @@ import type { NormalizedItem } from '../../types/normalized'
 
 interface ResultsGridProps {
   items: NormalizedItem[]
-  selectedForComparison: string[]
-  onToggleCompare: (itemId: string) => void
-  onPrepareRead: (item: NormalizedItem) => void
+  selectedForComparison: NormalizedItem[]
+  onToggleCompare: (item: NormalizedItem) => void
+  onRead: (item: NormalizedItem) => void
 }
 
 export function ResultsGrid({
   items,
   selectedForComparison,
   onToggleCompare,
-  onPrepareRead,
+  onRead,
 }: ResultsGridProps) {
   if (items.length === 0) {
     return (
@@ -28,8 +28,8 @@ export function ResultsGrid({
         <ResultCard
           key={item.id}
           item={item}
-          selected={selectedForComparison.includes(item.id)}
-          onPrepareRead={onPrepareRead}
+          selected={selectedForComparison.some(({ id }) => id === item.id)}
+          onRead={onRead}
           onToggleCompare={onToggleCompare}
         />
       ))}

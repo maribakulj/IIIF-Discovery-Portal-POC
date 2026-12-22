@@ -10,10 +10,17 @@ def test_security_headers_attached_to_every_response() -> None:
     response = client.get("/api/health/ready")
     assert response.status_code == 200
     assert response.headers["x-content-type-options"] == "nosniff"
-    assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
     assert "default-src 'self'" in response.headers["content-security-policy"]
     assert "geolocation=()" in response.headers["permissions-policy"]
+
+
+def test_hugging_face_may_embed_the_ui_and_nobody_else() -> None:
+    headers = client.get("/api/health/ready").headers
+    directives = [part.strip() for part in headers["content-security-policy"].split(";")]
+    assert "frame-ancestors 'self' https://huggingface.co" in directives
+    # This header cannot name an embedder: "DENY" would forbid Hugging Face too.
+    assert "x-frame-options" not in headers
 
 
 def test_body_size_limit_rejects_oversized_payload(monkeypatch) -> None:

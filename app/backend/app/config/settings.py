@@ -1,6 +1,7 @@
 """Application settings loaded from environment variables."""
 
 import re
+from collections.abc import Mapping
 from typing import Any
 
 from pydantic import AliasChoices, Field, field_validator
@@ -50,17 +51,38 @@ class Settings(BaseSettings):
     frontend_dist_dir: str = "app/frontend/dist"
     max_request_body_bytes: int = Field(default=64 * 1024, gt=0)
 
-    # Connector settings (live by default, fixtures as fallback on error)
-    gallica_use_fixtures: bool = False
-    gallica_sru_base_url: str = "https://gallica.bnf.fr/SRU"
-    bodleian_use_fixtures: bool = False
-    bodleian_api_base_url: str = "https://api.bodleian.ox.ac.uk/iiif"
-    europeana_use_fixtures: bool = False
+    # Remote sources. A failing source is reported as a partial failure; no
+    # substitute data is ever served in its place.
+    gallica_api_base_url: str = "https://openapi.bnf.fr"
+    bodleian_api_base_url: str = "https://digital.bodleian.ox.ac.uk"
     europeana_api_base_url: str = "https://api.europeana.eu/record/v2/search.json"
     europeana_api_key: str = Field(
         default="",
-        validation_alias=AliasChoices("CLAFOUTIS_EUROPEANA_API_KEY", "EUROPEANA_API_KEY", "HF_TOKEN"),
+        validation_alias=AliasChoices("CLAFOUTIS_EUROPEANA_API_KEY", "EUROPEANA_API_KEY"),
     )
+    search_cache_ttl_seconds: int = Field(default=600, ge=0)
+
+    # Fictional in-memory source, for local development and tests only.
+    enable_mock_source: bool = False
+
+    # IIIF manifest verification (import, resolve-manifest)
+    manifest_check_timeout_seconds: float = Field(default=15.0, gt=0)
+    manifest_check_max_bytes: int = Field(default=16 * 1024 * 1024, gt=0)
+    manifest_check_cache_ttl_seconds: int = Field(default=900, ge=0)
+
+    # Public address of the web UI, used to build shareable reader links
+    # (e.g. https://my-space.hf.space). Links are relative when empty.
+    public_base_url: str = ""
+
+    # CSP sources allowed to embed the UI in a frame, separated by spaces.
+    # Hugging Face displays every Space in one.
+    frame_ancestors: str = "'self' https://huggingface.co"
+
+    # MCP over HTTP. A non-local deployment must name the hosts it answers to.
+    mcp_host: str = "127.0.0.1"
+    mcp_port: int = Field(default=8765, ge=0, le=65535)
+    mcp_allowed_hosts: str = ""  # comma-separated, e.g. "mcp.example.org"
+    mcp_allowed_origins: str = ""  # comma-separated, for browser clients
 
     # Runtime capability probing
     enable_capability_probing: bool = True
@@ -71,9 +93,7 @@ class Settings(BaseSettings):
     @field_validator(
         "debug",
         "serve_frontend",
-        "gallica_use_fixtures",
-        "bodleian_use_fixtures",
-        "europeana_use_fixtures",
+        "enable_mock_source",
         "enable_capability_probing",
         "capability_probe_use_fixtures",
         mode="before",
@@ -83,13 +103,46 @@ class Settings(BaseSettings):
         """Normalize permissive boolean-like environment values for robust deployments."""
 
         default = cls.model_fields[info.field_name].default
-        parsed = _parse_bool_with_fallback(value, default)
-        is_fixture_field = info.field_name.endswith("_use_fixtures")
-        if isinstance(value, str) and is_fixture_field and "fixture" in value.lower():
-            return True
-        return parsed
+        return _parse_bool_with_fallback(value, default)
+
+    @field_validator("frame_ancestors")
+    @classmethod
+    def reject_header_injection(cls, value: str) -> str:
+        """Keep the value inside its own CSP directive."""
+
+        if any(char in value for char in ";,\r\n"):
+            raise ValueError("frame_ancestors must be CSP sources separated by spaces")
+        return value.strip() or "'none'"
 
     model_config = SettingsConfigDict(env_prefix="CLAFOUTIS_", extra="ignore")
+
+
+_OBSOLETE_VARIABLES = {
+    "CLAFOUTIS_GALLICA_USE_FIXTURES": "fixture data has been removed",
+    "CLAFOUTIS_BODLEIAN_USE_FIXTURES": "fixture data has been removed",
+    "CLAFOUTIS_EUROPEANA_USE_FIXTURES": "fixture data has been removed",
+    "CLAFOUTIS_GALLICA_SRU_BASE_URL": "use CLAFOUTIS_GALLICA_API_BASE_URL",
+}
+
+
+def obsolete_environment_warnings(environ: Mapping[str, str]) -> list[str]:
+    """Explain which variables of a previous version are set but no longer read.
+
+    ``HF_TOKEN`` is only reported when no Europeana key is configured: it is a
+    legitimate variable for other uses and its value is never read here.
+    """
+
+    messages = [
+        f"{name} is ignored: {reason}"
+        for name, reason in _OBSOLETE_VARIABLES.items()
+        if name in environ
+    ]
+    has_key = environ.get("CLAFOUTIS_EUROPEANA_API_KEY") or environ.get("EUROPEANA_API_KEY")
+    if "HF_TOKEN" in environ and not has_key:
+        messages.append(
+            "HF_TOKEN is no longer read as the Europeana key: set CLAFOUTIS_EUROPEANA_API_KEY"
+        )
+    return messages
 
 
 settings = Settings()

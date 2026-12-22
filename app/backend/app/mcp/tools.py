@@ -10,9 +10,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from pydantic import ValidationError
+
 from app.connectors.registry import ConnectorRegistry
 from app.models.import_models import ImportResponse
 from app.models.manifest_models import (
+    OpenInMiradorRequest,
     OpenInMiradorResponse,
     ResolveManifestRequest,
     ResolveManifestResponse,
@@ -27,10 +30,11 @@ from app.models.source_models import SourcesResponse
 from app.services.import_service import ImportService
 from app.services.item_service import ItemService
 from app.services.manifest_resolver import ManifestResolver
+from app.services.reader_service import ReaderService
 from app.services.search_orchestrator import SearchOrchestrator
 from app.services.source_service import SourceService
 from app.utils.errors import BadRequestError
-from app.utils.url_validation import validate_http_url
+from app.utils.manifest_verifier import ManifestVerifier
 
 
 class MCPTools:
@@ -42,13 +46,17 @@ class MCPTools:
     how to serialize to JSON-safe dicts).
     """
 
-    def __init__(self, registry: ConnectorRegistry) -> None:
+    def __init__(
+        self, registry: ConnectorRegistry, verifier: ManifestVerifier | None = None
+    ) -> None:
+        verifier = verifier or ManifestVerifier()
         self._registry = registry
         self._search = SearchOrchestrator(registry)
         self._items = ItemService(registry)
-        self._manifests = ManifestResolver(registry)
+        self._manifests = ManifestResolver(registry, verifier)
         self._sources = SourceService(registry)
-        self._import = ImportService(registry)
+        self._import = ImportService(registry, verifier)
+        self._reader = ReaderService()
 
     async def search_items(
         self,
@@ -93,35 +101,13 @@ class MCPTools:
         manifest_urls: list[str],
         workspace: str = "default",
     ) -> OpenInMiradorResponse:
-        """Validate manifest URLs and return a shareable Mirador workspace state."""
+        """Return a reader link and Mirador state for a list of manifest URLs."""
 
-        if not manifest_urls:
-            raise BadRequestError("manifest_urls must not be empty")
-        if len(manifest_urls) > 16:
-            raise BadRequestError("manifest_urls must contain at most 16 entries")
-
-        deduped: list[str] = []
-        seen: set[str] = set()
-        for raw in manifest_urls:
-            safe = validate_http_url(raw)
-            if safe in seen:
-                continue
-            seen.add(safe)
-            deduped.append(safe)
-
-        from app.models.manifest_models import MiradorWorkspaceState
-
-        windows = [{"manifestId": url} for url in deduped]
-        state = MiradorWorkspaceState(
-            windows=windows,
-            catalog=windows,
-            workspace={
-                "id": workspace,
-                "viewingDirection": "left-to-right",
-                "showZoomControls": True,
-            },
-        )
-        return OpenInMiradorResponse(manifest_urls=deduped, mirador_state=state)
+        try:
+            request = OpenInMiradorRequest(manifest_urls=manifest_urls, workspace=workspace)
+        except ValidationError as err:
+            raise BadRequestError("manifest_urls must contain between 1 and 16 entries") from err
+        return await self._reader.open(request)
 
     async def list_sources(self) -> SourcesResponse:
         """List registered sources with capabilities and health flags."""

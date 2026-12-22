@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 import { Pagination } from '../components/search/Pagination'
 import { PartialFailuresBanner } from '../components/search/PartialFailuresBanner'
@@ -28,6 +29,7 @@ export function SearchPage() {
   const setOpenManifestUrls = useReaderStore((state) => state.setOpenManifestUrls)
   const setViewMode = useReaderStore((state) => state.setViewMode)
 
+  const navigate = useNavigate()
   const search = useSearch()
 
   const runSearch = useCallback(
@@ -65,13 +67,14 @@ export function SearchPage() {
     [runSearch, query],
   )
 
-  const prepareRead = useCallback(
+  const openInReader = useCallback(
     (item: NormalizedItem) => {
       const urls = item.manifest_url ? [item.manifest_url] : []
       setOpenManifestUrls(urls)
       setViewMode('single')
+      navigate('/reader')
     },
-    [setOpenManifestUrls, setViewMode],
+    [navigate, setOpenManifestUrls, setViewMode],
   )
 
   return (
@@ -94,7 +97,7 @@ export function SearchPage() {
             <ResultsGrid
               items={results}
               selectedForComparison={selectedForComparison}
-              onPrepareRead={prepareRead}
+              onRead={openInReader}
               onToggleCompare={toggleCompareSelection}
             />
             <Pagination

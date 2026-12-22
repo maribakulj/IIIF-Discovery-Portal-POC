@@ -168,7 +168,11 @@ class CapabilityProber:
         return snapshot
 
     async def _probe_sru_connector(self, connector: BaseConnector) -> tuple[RuntimeCapabilities, str]:
-        endpoint = settings.gallica_sru_base_url if connector.name == "gallica" else ""
+        endpoint = (
+            f"{settings.gallica_api_base_url}/recherche/sru/gallica/1.0.0/sru"
+            if connector.name == "gallica"
+            else ""
+        )
         if not endpoint:
             raise ValueError("missing SRU endpoint for connector")
 

@@ -85,9 +85,21 @@ export function ImportPage() {
           </p>
           {importMutation.data?.manifest_url ? (
             <>
+              {importMutation.data.item && (
+                <p className="font-medium">{importMutation.data.item.title}</p>
+              )}
               <p className="break-all text-slate-700">
                 Manifest : {importMutation.data.manifest_url}
               </p>
+              {importMutation.data.manifest_status === 'verified' ? (
+                <p className="text-emerald-800">
+                  Manifest vérifié ({importMutation.data.canvas_count} vues).
+                </p>
+              ) : (
+                <p className="text-amber-800">
+                  Manifest non vérifié : {importMutation.data.message ?? 'raison inconnue'}.
+                </p>
+              )}
               <button
                 type="button"
                 className="rounded bg-slate-900 px-3 py-1 text-white"
@@ -98,7 +110,8 @@ export function ImportPage() {
             </>
           ) : (
             <p className="text-amber-800">
-              Aucun manifest IIIF détecté à partir de cette URL.
+              Aucun manifest IIIF lisible à partir de cette URL
+              {importMutation.data?.message ? ` : ${importMutation.data.message}` : ''}.
             </p>
           )}
         </div>
