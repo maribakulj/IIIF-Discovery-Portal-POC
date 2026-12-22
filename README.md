@@ -258,6 +258,48 @@ le SDK `mcp` officiel, liste les outils/ressources/prompts et exerce
 chaque surface. C'est la référence canonique pour écrire un client
 Clafoutis MCP dans n'importe quel agent.
 
+### Constituer un corpus
+
+Avec `CLAFOUTIS_CORPUS_PATH`, le serveur MCP ajoute sept outils qui gardent la trace
+d’une sélection dans un fichier SQLite :
+
+| Outil | Rôle |
+| --- | --- |
+| `corpus_create(name, question)` | ouvrir un corpus et poser sa question de recherche |
+| `corpus_search(corpus, query, sources?, page?, page_size?)` | chercher et verser la recherche au corpus |
+| `corpus_show(corpus, decision?, limit?, offset?)` | avancement, recherches passées, notices par décision |
+| `corpus_decide(corpus, item_ids, status, reason)` | retenir ou écarter des notices, motif obligatoire |
+| `corpus_replay(corpus, search_id)` | relancer une recherche et voir ce qui a changé |
+| `corpus_export(corpus, file_format)` | écrire un fichier `csv` ou `json` à côté de la base |
+| `corpus_list()` | lister les corpus |
+
+```json
+{
+  "mcpServers": {
+    "clafoutis": {
+      "command": "clafoutis-mcp",
+      "env": {
+        "CLAFOUTIS_CORPUS_PATH": "~/corpus/clafoutis.sqlite",
+        "CLAFOUTIS_EUROPEANA_API_KEY": "..."
+      }
+    }
+  }
+}
+```
+
+Chaque recherche enregistre les requêtes envoyées, les réponses brutes datées avec leur
+empreinte SHA-256, et l’issue de chaque source : `ok`, `degraded`, `error` ou
+`not_queried`. « Rien trouvé », « en panne » et « non interrogée » restent donc distincts,
+et `complete` dit si tous les résultats annoncés ont été reçus. Les décisions s’ajoutent au
+journal sans effacer les précédentes. La clé Europeana est retirée des requêtes et des
+réponses avant l’enregistrement ; l’empreinte porte sur la réponse ainsi enregistrée.
+
+À la relance, une notice absente n’est déclarée disparue (`conclusive`) que si les deux
+exécutions avaient reçu tous les résultats. Sinon, elle a pu seulement changer de page.
+
+Les corpus n’ont pas de contrôle d’accès : à garder sur un serveur local. L’interface web
+ne les utilise pas.
+
 ## Installation locale
 
 ### Prérequis
@@ -331,6 +373,10 @@ CLAFOUTIS_MCP_HOST=127.0.0.1
 CLAFOUTIS_MCP_PORT=8765
 CLAFOUTIS_MCP_ALLOWED_HOSTS=
 CLAFOUTIS_MCP_ALLOWED_ORIGINS=
+
+# Corpus de recherche (outils MCP corpus_*) : chemin du fichier SQLite. Vide = désactivé.
+# Aucun contrôle d'accès : à réserver à un serveur local et personnel.
+CLAFOUTIS_CORPUS_PATH=
 
 # Durée de vie du cache de l’état des sources (/api/sources, /api/health)
 CLAFOUTIS_SOURCE_STATUS_CACHE_TTL_SECONDS=300

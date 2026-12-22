@@ -84,6 +84,12 @@ class Settings(BaseSettings):
     mcp_allowed_hosts: str = ""  # comma-separated, e.g. "mcp.example.org"
     mcp_allowed_origins: str = ""  # comma-separated, for browser clients
 
+    # Research corpora (MCP). Path of the SQLite file; empty disables them. They
+    # have no access control: enable them on a personal, local server only.
+    corpus_path: str = ""
+    # A corpus search waits for a quota rather than recording an avoidable failure.
+    corpus_search_timeout_seconds: float = Field(default=45.0, gt=0)
+
     # Health and capabilities of the sources (/api/sources, /api/health)
     source_status_cache_ttl_seconds: int = Field(default=300, ge=0)
 

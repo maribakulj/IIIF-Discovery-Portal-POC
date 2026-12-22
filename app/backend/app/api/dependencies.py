@@ -1,6 +1,7 @@
 """Dependency providers for API routes."""
 
 from functools import lru_cache
+from pathlib import Path
 
 from app.config.settings import settings
 from app.connectors.bodleian import BodleianConnector
@@ -9,6 +10,7 @@ from app.connectors.gallica import GallicaConnector
 from app.connectors.manifest_by_url_connector import ManifestByUrlConnector
 from app.connectors.mock_connector import MockConnector
 from app.connectors.registry import ConnectorRegistry
+from app.services.corpus_service import CorpusService
 from app.services.import_service import ImportService
 from app.services.item_service import ItemService
 from app.services.manifest_resolver import ManifestResolver
@@ -74,3 +76,11 @@ def get_reader_service() -> ReaderService:
     """Return reader service instance."""
 
     return ReaderService()
+
+
+def get_corpus_service() -> CorpusService | None:
+    """Return the corpus service, or None when no database is configured."""
+
+    if not settings.corpus_path.strip():
+        return None
+    return CorpusService(get_registry(), Path(settings.corpus_path.strip()).expanduser())

@@ -13,6 +13,7 @@ import httpx
 
 from app.config.settings import settings
 from app.utils.errors import UpstreamError
+from app.utils.exchange_log import log_exchange
 from app.utils.url_validation import is_forbidden_ip
 
 _shared_client: httpx.AsyncClient | None = None
@@ -112,9 +113,12 @@ async def fetch_json(url: str, *, params: dict[str, str | int] | None = None) ->
         async with build_async_client() as client:
             response = await client.get(url, params=params, headers={"Accept": "application/json"})
     except httpx.TimeoutException as err:
+        log_exchange(str(httpx.URL(url, params=params)), error="timeout")
         raise UpstreamError(f"{host} n'a pas répondu à temps") from err
     except httpx.HTTPError as err:
+        log_exchange(str(httpx.URL(url, params=params)), error=type(err).__name__)
         raise UpstreamError(f"{host} est injoignable") from err
+    log_exchange(str(response.url), status_code=response.status_code, body=response.content)
     if response.status_code == 404:
         return None
     if not response.is_success:
