@@ -16,6 +16,7 @@ mettre une à jour, rappeler l'adresse indiquée ; ne pas modifier un fichier à
 | `bodleian_search_empty.json` | `digital.bodleian.ox.ac.uk/search/?q=zzzqqq` |
 | `bodleian_object.json` | `digital.bodleian.ox.ac.uk/objects/cb1df5f1-7435-468b-8860-d56db988b929/` |
 | `europeana_search.json` | `api.europeana.eu/record/v2/search.json?query=dante&rows=6&profile=rich` |
+| `europeana_search_creator_uris.json` | même service, `query=dante convito&start=2&rows=4` (auteurs donnés par des URI) |
 | `europeana_record_without_media.json` | même service, un objet sans `edmIsShownBy` |
 | `europeana_manifest_v2.json` | `iiif.europeana.eu/presentation/446/LO10352360/manifest` |
 | `europeana_manifest_without_canvas.json` | le manifeste de l'objet sans `edmIsShownBy` |
