@@ -16,7 +16,7 @@ class SourceService:
     """Provide data for ``/api/sources`` endpoint.
 
     Capabilities and healthcheck results are cached in-memory for the
-    duration configured by ``capability_probe_cache_ttl_seconds``. A single
+    duration configured by ``source_status_cache_ttl_seconds``. A single
     instance must therefore serve every request of the process: that turns
     ``/api/sources`` and ``/api/health`` from N × remote calls per request
     into at most N calls per TTL window, which is critical for public demos
@@ -25,7 +25,7 @@ class SourceService:
 
     def __init__(self, registry: ConnectorRegistry) -> None:
         self._registry = registry
-        ttl = float(settings.capability_probe_cache_ttl_seconds)
+        ttl = float(settings.source_status_cache_ttl_seconds)
         self._capabilities_cache: TTLCache[str, SourceCapabilities] = TTLCache(ttl)
         self._health_cache: TTLCache[str, dict[str, str]] = TTLCache(ttl)
 

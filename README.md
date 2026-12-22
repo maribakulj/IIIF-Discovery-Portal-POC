@@ -280,7 +280,7 @@ uvicorn app.main:app --app-dir app/backend --reload
 
 ```bash
 cd app/frontend
-npm install --legacy-peer-deps
+npm install
 npm run dev
 ```
 
@@ -332,10 +332,8 @@ CLAFOUTIS_MCP_PORT=8765
 CLAFOUTIS_MCP_ALLOWED_HOSTS=
 CLAFOUTIS_MCP_ALLOWED_ORIGINS=
 
-CLAFOUTIS_ENABLE_CAPABILITY_PROBING=true
-CLAFOUTIS_CAPABILITY_PROBE_USE_FIXTURES=false
-CLAFOUTIS_CAPABILITY_PROBE_TIMEOUT_SECONDS=3
-CLAFOUTIS_CAPABILITY_PROBE_CACHE_TTL_SECONDS=300
+# Durée de vie du cache de l’état des sources (/api/sources, /api/health)
+CLAFOUTIS_SOURCE_STATUS_CACHE_TTL_SECONDS=300
 ```
 
 Les anciennes variables `CLAFOUTIS_*_USE_FIXTURES` n’ont plus d’effet, et `HF_TOKEN`

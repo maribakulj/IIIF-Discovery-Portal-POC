@@ -37,7 +37,7 @@ class _CountingConnector(BaseConnector):
 
 
 def test_source_service_caches_healthcheck_and_capabilities(monkeypatch) -> None:
-    monkeypatch.setattr(settings_module.settings, "capability_probe_cache_ttl_seconds", 60)
+    monkeypatch.setattr(settings_module.settings, "source_status_cache_ttl_seconds", 60)
 
     connector = _CountingConnector()
     registry = ConnectorRegistry()

@@ -84,18 +84,13 @@ class Settings(BaseSettings):
     mcp_allowed_hosts: str = ""  # comma-separated, e.g. "mcp.example.org"
     mcp_allowed_origins: str = ""  # comma-separated, for browser clients
 
-    # Runtime capability probing
-    enable_capability_probing: bool = True
-    capability_probe_use_fixtures: bool = False
-    capability_probe_timeout_seconds: float = Field(default=3.0, gt=0)
-    capability_probe_cache_ttl_seconds: int = Field(default=300, ge=0)
+    # Health and capabilities of the sources (/api/sources, /api/health)
+    source_status_cache_ttl_seconds: int = Field(default=300, ge=0)
 
     @field_validator(
         "debug",
         "serve_frontend",
         "enable_mock_source",
-        "enable_capability_probing",
-        "capability_probe_use_fixtures",
         mode="before",
     )
     @classmethod
@@ -122,6 +117,7 @@ _OBSOLETE_VARIABLES = {
     "CLAFOUTIS_BODLEIAN_USE_FIXTURES": "fixture data has been removed",
     "CLAFOUTIS_EUROPEANA_USE_FIXTURES": "fixture data has been removed",
     "CLAFOUTIS_GALLICA_SRU_BASE_URL": "use CLAFOUTIS_GALLICA_API_BASE_URL",
+    "CLAFOUTIS_CAPABILITY_PROBE_CACHE_TTL_SECONDS": "use CLAFOUTIS_SOURCE_STATUS_CACHE_TTL_SECONDS",
 }
 
 

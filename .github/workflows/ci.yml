@@ -57,7 +57,7 @@ jobs:
           cache-dependency-path: app/frontend/package-lock.json
 
       - name: Install dependencies
-        run: npm ci --legacy-peer-deps
+        run: npm ci
 
       - name: Typecheck
         run: npm run typecheck
@@ -97,11 +97,18 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install pip-audit
-        run: pip install pip-audit
+      - name: Install the project
+        # Without it, only the packages preinstalled on the runner are audited.
+        run: |
+          pip install --upgrade pip setuptools
+          pip install '.[mcp]'
 
       - name: Audit Python deps
-        run: pip-audit --strict --progress-spinner off
+        # Packages installed from a URL (gallica-sdk, this project) are unknown
+        # to PyPI, which --strict reports as an error.
+        run: |
+          pip freeze --all | grep -v ' @ ' > /tmp/requirements.txt
+          pipx run pip-audit --strict --progress-spinner off --no-deps --disable-pip -r /tmp/requirements.txt
 
       - uses: actions/setup-node@v4
         with:
