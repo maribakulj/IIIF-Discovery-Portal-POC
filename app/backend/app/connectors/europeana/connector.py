@@ -122,6 +122,10 @@ class EuropeanaConnector(BaseConnector):
         # Europeana serves a manifest for every record, but without a digital
         # object to show (edmIsShownBy) that manifest has no canvas.
         manifest_url = self._manifest_url(record_id) if self._first(record, "edmIsShownBy") else None
+        # Creators may be named, designated by the URI of an authority, or both.
+        # The names given elsewhere in the record do not say who is a creator.
+        declared = self._texts(record, "dcCreator")
+        creators = [text for text in declared if not text.startswith(("http://", "https://"))]
         languages = self._texts(record, "dcLanguage") or self._texts(record, "language")
         return NormalizedItem(
             id=make_global_id(self.name, record_id),
@@ -129,7 +133,7 @@ class EuropeanaConnector(BaseConnector):
             source_label=self.label,
             source_item_id=record_id,
             title=self._first(record, "title") or "Sans titre",
-            creators=self._texts(record, "dcCreator"),
+            creators=creators,
             date_display=self._date(record),
             languages=normalize_languages(languages),
             object_type="image" if self._first(record, "type") == "IMAGE" else "other",
@@ -144,6 +148,7 @@ class EuropeanaConnector(BaseConnector):
             has_images=manifest_url is not None,
             availability="public" if manifest_url else "unknown",
             relevance_score=self._rank_score(index),
+            normalization_warnings=["creator_without_name"] if declared and not creators else [],
         )
 
     @staticmethod

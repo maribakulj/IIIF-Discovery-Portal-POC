@@ -11,6 +11,7 @@ from recorded_web import (
     EUROPEANA_ID_WITHOUT_MEDIA,
     EUROPEANA_MANIFEST,
     RecordedWeb,
+    recorded,
 )
 
 API = "https://api.europeana.eu/"
@@ -36,6 +37,17 @@ def test_search_maps_the_recorded_records() -> None:
     assert item.license == "http://rightsstatements.org/vocab/NoC-OKLR/1.0/"
     assert item.manifest_url == EUROPEANA_MANIFEST
     assert any(entry.object_type == "image" for entry in response.results)
+
+
+@pytest.mark.usefixtures("europeana_key")
+def test_authority_uri_is_not_shown_as_a_creator(web: RecordedWeb) -> None:
+    web.reply(API, recorded("europeana_search_creator_uris.json"))
+    unnamed, named = _search(page_size=4).results[:2]
+
+    assert unnamed.creators == []
+    assert unnamed.normalization_warnings == ["creator_without_name"]
+    assert named.creators == ["Dante <Alighieri>"]
+    assert named.normalization_warnings == []
 
 
 def test_api_key_never_leaves_the_connector(europeana_key: str) -> None:
