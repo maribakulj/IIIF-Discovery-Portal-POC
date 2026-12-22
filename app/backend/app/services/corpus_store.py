@@ -218,13 +218,23 @@ class CorpusStore:
             ):
                 latest[row["item_id"]] = row["item"]
                 found_by.setdefault(row["item_id"], []).append(row["search_id"])
+        items = {key: NormalizedItem.model_validate_json(payload) for key, payload in latest.items()}
+        same_manifest: dict[str, list[str]] = {}
+        for item_id, item in items.items():
+            if item.manifest_url:
+                same_manifest.setdefault(item.manifest_url, []).append(item_id)
         return [
             corpus_item(
-                NormalizedItem.model_validate_json(payload),
+                item,
                 found_by=found_by[item_id],
                 decision=decisions.get(item_id),
+                same_object=[
+                    other
+                    for other in same_manifest.get(item.manifest_url or "", [])
+                    if other != item_id
+                ],
             )
-            for item_id, payload in latest.items()
+            for item_id, item in items.items()
         ]
 
     def decide(
@@ -336,8 +346,14 @@ def corpus_item(
     *,
     found_by: list[int],
     decision: CorpusDecision | None = None,
+    same_object: list[str] | None = None,
 ) -> CorpusItem:
     """Reduce a normalized item to what a corpus shows."""
 
     shared = CorpusItem.model_fields.keys() & NormalizedItem.model_fields.keys()
-    return CorpusItem(**item.model_dump(include=set(shared)), found_by=found_by, decision=decision)
+    return CorpusItem(
+        **item.model_dump(include=set(shared)),
+        found_by=found_by,
+        decision=decision,
+        same_object=same_object or [],
+    )

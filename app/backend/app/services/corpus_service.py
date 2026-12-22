@@ -66,8 +66,11 @@ class CorpusService:
 
     def __init__(self, registry: ConnectorRegistry, path: Path) -> None:
         self._registry = registry
+        # A corpus keeps every record received and only points out the repetitions.
         self._orchestrator = SearchOrchestrator(
-            registry, timeout_seconds=settings.corpus_search_timeout_seconds
+            registry,
+            timeout_seconds=settings.corpus_search_timeout_seconds,
+            deduplicate=False,
         )
         self._store = CorpusStore(path)
 
@@ -344,7 +347,7 @@ def _write_csv(path: Path, items: list[CorpusItem]) -> None:
 
     with path.open("w", newline="", encoding="utf-8-sig") as file:
         writer = csv.writer(file)
-        writer.writerow([*_CSV_FIELDS, "decision", "reason", "decided_at", "found_by"])
+        writer.writerow([*_CSV_FIELDS, "decision", "reason", "decided_at", "found_by", "same_object"])
         for item in items:
             values = item.model_dump()
             values["creators"] = " ; ".join(item.creators)
@@ -355,6 +358,7 @@ def _write_csv(path: Path, items: list[CorpusItem]) -> None:
                 decision.reason if decision else "",
                 decision.decided_at if decision else "",
                 " ".join(map(str, item.found_by)),
+                " ".join(item.same_object),
             ]
             writer.writerow([_plain_cell(value) for value in row])
 

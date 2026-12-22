@@ -25,9 +25,7 @@ class ManifestResolver:
             message = "objet introuvable" if item is None else "la source n'annonce aucun manifeste"
             return ResolveManifestResponse(status="not_found", message=message)
 
-        check = await self._verifier.verify(
-            manifest_url, min_interval_seconds=connector.manifest_check_interval_seconds
-        )
+        check = await self._verifier.verify(manifest_url)
         if check.status == "invalid":
             return ResolveManifestResponse(status="not_found", message=check.message)
         return ResolveManifestResponse(

@@ -36,6 +36,7 @@ from app.models.search_models import PartialFailure, SearchResponse
 from app.models.source_models import SourceCapabilities
 from app.utils.errors import UpstreamError
 from app.utils.exchange_log import is_recording, log_exchange
+from app.utils.holder_manifests import gallica_manifest_url
 from app.utils.ids import make_global_id
 from app.utils.languages import normalize_languages
 from app.utils.ttl_cache import TTLCache
@@ -95,9 +96,6 @@ class GallicaConnector(BaseConnector):
     name = "gallica"
     label = "Gallica / BnF"
     source_type = "institution"
-
-    #: The BnF allows five manifest requests per minute and per address.
-    manifest_check_interval_seconds = 13.4
 
     #: Largest page the search service returns.
     _MAX_RECORDS = 50
@@ -213,7 +211,7 @@ class GallicaConnector(BaseConnector):
         if item is not None:
             return item.manifest_url
         ark = self._ark_of_url(record_url)
-        return self._manifest_url(ark) if ark else None
+        return gallica_manifest_url(ark) if ark else None
 
     async def find_by_record_url(self, record_url: str) -> NormalizedItem | None:
         """Return the document that a Gallica page, view or manifest URL designates."""
@@ -321,7 +319,7 @@ class GallicaConnector(BaseConnector):
             rights=fields.first("rights"),
             thumbnail_url=self._client.routes.precomputed_image(ark, 1, "thumbnail") if ark else None,
             record_url=record_url if record_url and record_url.startswith("http") else None,
-            manifest_url=self._manifest_url(ark) if ark else None,
+            manifest_url=gallica_manifest_url(ark) if ark else None,
             has_iiif_manifest=ark is not None,
             has_images=ark is not None,
             has_ocr=bool(ocr_quality),
@@ -345,12 +343,6 @@ class GallicaConnector(BaseConnector):
 
         name = (document_type or "").lower().removesuffix("s")
         return _OBJECT_TYPES.get(name, "other")
-
-    @staticmethod
-    def _manifest_url(ark: str) -> str:
-        """Public address of the manifest, open to the browser of any reader (CORS)."""
-
-        return f"https://openapi.bnf.fr/iiif/presentation/v3/ark:/12148/{ark}/manifest.json"
 
     def _ark_of_url(self, url: str | None) -> str | None:
         """Return the ARK designated by a Gallica URL, None for any other URL."""

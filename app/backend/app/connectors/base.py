@@ -22,10 +22,6 @@ class BaseConnector(ABC):
     label: str
     source_type: str
 
-    #: Seconds to leave between two manifest downloads from this source, when it
-    #: publishes a quota.
-    manifest_check_interval_seconds: float = 0.0
-
     @abstractmethod
     async def search(
         self,

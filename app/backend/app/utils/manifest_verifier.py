@@ -21,6 +21,9 @@ from app.utils.url_validation import validate_http_url_async
 logger = logging.getLogger(__name__)
 
 _MAX_REDIRECTS = 5
+#: Seconds to leave between two downloads from a host that publishes a quota. The
+#: BnF allows five manifests per minute, whichever source led to them.
+_HOST_INTERVALS = {"openapi.bnf.fr": 13.4}
 _ACCEPT = "application/ld+json, application/json;q=0.9, */*;q=0.1"
 
 
@@ -46,20 +49,18 @@ class ManifestVerifier:
         )
         self._next_request_at: dict[str, float] = {}
 
-    async def verify(self, url: str, *, min_interval_seconds: float = 0.0) -> ManifestCheck:
-        """Check ``url``, asking its host at most once per ``min_interval_seconds``."""
+    async def verify(self, url: str) -> ManifestCheck:
+        """Check ``url``, within the quota that its host publishes."""
 
         try:
-            return await self._cache.get_or_compute(
-                url, lambda: self._check(url, min_interval_seconds)
-            )
+            return await self._cache.get_or_compute(url, lambda: self._check(url))
         except _Inconclusive as reason:
             return self._outcome(url, "unverified", str(reason))
 
-    async def _check(self, url: str, min_interval: float) -> ManifestCheck:
+    async def _check(self, url: str) -> ManifestCheck:
         try:
             await validate_http_url_async(url)
-            self._respect_interval(url, min_interval)
+            self._respect_interval(url)
             body = await asyncio.wait_for(
                 self._download(url), timeout=settings.manifest_check_timeout_seconds
             )
@@ -79,7 +80,7 @@ class ManifestVerifier:
     def _outcome(url: str, status: ManifestStatus, message: str) -> ManifestCheck:
         return ManifestCheck(manifest_url=url, status=status, message=message)
 
-    def _respect_interval(self, url: str, min_interval: float) -> None:
+    def _respect_interval(self, url: str) -> None:
         """Refuse to ask a host again before the interval its quota requires."""
 
         host = urlsplit(url).hostname or ""
@@ -87,8 +88,8 @@ class ManifestVerifier:
         wait = self._next_request_at.get(host, 0.0) - now
         if wait > 0:
             raise _Inconclusive(f"quota du serveur atteint, réessayez dans {wait:.0f} s")
-        if min_interval > 0:
-            self._next_request_at[host] = now + min_interval
+        if interval := _HOST_INTERVALS.get(host):
+            self._next_request_at[host] = now + interval
 
     async def _download(self, url: str) -> bytes:
         async with build_untrusted_client() as client:

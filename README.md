@@ -297,6 +297,9 @@ réponses avant l’enregistrement ; l’empreinte porte sur la réponse ainsi e
 À la relance, une notice absente n’est déclarée disparue (`conclusive`) que si les deux
 exécutions avaient reçu tous les résultats. Sinon, elle a pu seulement changer de page.
 
+Les notices qui mènent au même manifest, donc au même objet numérisé, sont toutes gardées
+et se désignent l’une l’autre (`same_object`). Une décision ne vaut que pour une notice.
+
 Les corpus n’ont pas de contrôle d’accès : à garder sur un serveur local. L’interface web
 ne les utilise pas.
 
@@ -475,6 +478,9 @@ plus 50 résultats par page.
   l’appelant.
 - `manifest_url` n’est donné que si la notice a un objet numérique (`edmIsShownBy`) :
   sans lui, Europeana sert un manifest vide.
+- Pour les textes et images de Gallica et de la Bayerische Staatsbibliothek, c’est le
+  manifest de la bibliothèque : celui d’Europeana se réduit souvent à une image pour un
+  livre entier. Pour les autres fournisseurs, le manifest reste celui d’Europeana.
 - L’API ne pagine pas au-delà du millième résultat.
 
 ## Tests

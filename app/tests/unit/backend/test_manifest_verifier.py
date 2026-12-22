@@ -77,9 +77,9 @@ def test_quota_is_respected_without_waiting(web: RecordedWeb) -> None:
     verifier = ManifestVerifier()
 
     async def run() -> None:
-        first = await verifier.verify(GALLICA_MANIFEST, min_interval_seconds=60)
+        first = await verifier.verify(GALLICA_MANIFEST)
         other = GALLICA_MANIFEST.replace("btv1b55002481n", "btv1b10033406t")
-        second = await verifier.verify(other, min_interval_seconds=60)
+        second = await verifier.verify(other)
         assert (first.status, second.status) == ("verified", "unverified")
         assert "quota" in (second.message or "")
 

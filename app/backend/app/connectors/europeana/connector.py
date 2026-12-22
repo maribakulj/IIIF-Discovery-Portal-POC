@@ -13,6 +13,7 @@ from app.models.normalized_item import NormalizedItem
 from app.models.search_models import SearchResponse
 from app.models.source_models import SourceCapabilities
 from app.utils.errors import UpstreamError
+from app.utils.holder_manifests import holder_manifest_url
 from app.utils.http_client import fetch_json
 from app.utils.ids import make_global_id
 from app.utils.languages import normalize_languages
@@ -119,9 +120,7 @@ class EuropeanaConnector(BaseConnector):
         record_id = record.get("id")
         if not isinstance(record_id, str):
             raise UpstreamError("Europeana search result without an identifier")
-        # Europeana serves a manifest for every record, but without a digital
-        # object to show (edmIsShownBy) that manifest has no canvas.
-        manifest_url = self._manifest_url(record_id) if self._first(record, "edmIsShownBy") else None
+        manifest_url = self._best_manifest(record, record_id)
         # Creators may be named, designated by the URI of an authority, or both.
         # The names given elsewhere in the record do not say who is a creator.
         declared = self._texts(record, "dcCreator")
@@ -150,6 +149,23 @@ class EuropeanaConnector(BaseConnector):
             relevance_score=self._rank_score(index),
             normalization_warnings=["creator_without_name"] if declared and not creators else [],
         )
+
+    @classmethod
+    def _best_manifest(cls, record: dict[str, Any], record_id: str) -> str | None:
+        """Prefer the manifest of the holding library to the one of Europeana.
+
+        Europeana only knows the images its provider declared, often a single one
+        for a whole book. Without any (``edmIsShownBy``) its manifest is empty.
+        """
+
+        if not cls._first(record, "edmIsShownBy"):
+            return None
+        # One side of a disc is described with the address of the whole disc.
+        if cls._first(record, "type") in ("TEXT", "IMAGE"):
+            holder = holder_manifest_url(cls._first(record, "edmIsShownAt"))
+            if holder is not None:
+                return holder
+        return cls._manifest_url(record_id)
 
     @staticmethod
     def _manifest_url(record_id: str) -> str:
