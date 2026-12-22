@@ -18,6 +18,12 @@
 - Index mondial complet.
 - OCR universel global.
 
+## Après le MVP
+
+- Corpus de recherche local et personnel (outils MCP `corpus_*`, fichier SQLite,
+  désactivé par défaut) : recherches tracées, décisions motivées, relance, export.
+  Il ne crée ni compte, ni annotation partagée, ni index des collections.
+
 ## Critères de succès MVP
 
 - Une requête simple renvoie des résultats depuis au moins 3 sources.

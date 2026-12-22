@@ -20,8 +20,11 @@ from app.utils.error_sanitizer import sanitize_error_message
 class SearchOrchestrator:
     """Coordinate multi-source search with partial failure tolerance."""
 
-    def __init__(self, registry: ConnectorRegistry) -> None:
+    def __init__(
+        self, registry: ConnectorRegistry, *, timeout_seconds: float | None = None
+    ) -> None:
         self._registry = registry
+        self._timeout_seconds = timeout_seconds
 
     async def search(self, request: SearchRequest) -> SearchResponse:
         """Run federated search across selected connectors and merge results.
@@ -101,7 +104,7 @@ class SearchOrchestrator:
     ) -> SearchResponse:
         return await asyncio.wait_for(
             self._search_one(source, request),
-            timeout=settings.request_timeout_seconds,
+            timeout=self._timeout_seconds or settings.request_timeout_seconds,
         )
 
     async def _search_one(self, source: str, request: SearchRequest) -> SearchResponse:

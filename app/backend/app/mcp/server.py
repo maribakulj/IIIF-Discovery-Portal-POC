@@ -42,10 +42,22 @@ else:
     except ImportError:  # pragma: no cover - unit-tested via build_server guard
         Context = None  # type: ignore[assignment,misc]
 
-from app.api.dependencies import get_manifest_verifier, get_registry
+from app.api.dependencies import get_corpus_service, get_manifest_verifier, get_registry
 from app.config.settings import settings
 from app.connectors.registry import ConnectorRegistry
 from app.mcp.tools import MCPTools
+from app.models.corpus_models import (
+    CorpusComparison,
+    CorpusDecisionsResponse,
+    CorpusesResponse,
+    CorpusExport,
+    CorpusSearchResult,
+    CorpusSummary,
+    CorpusView,
+    DecisionFilter,
+    DecisionStatus,
+    ExportFormat,
+)
 from app.models.import_models import ImportResponse
 from app.models.manifest_models import (
     OpenInMiradorResponse,
@@ -57,6 +69,7 @@ from app.models.search_models import (
     SearchResponse,
 )
 from app.models.source_models import SourcesResponse
+from app.services.corpus_service import CorpusService
 from app.utils.error_sanitizer import sanitize_error_message
 from app.utils.errors import AppError, BadRequestError, NotFoundError, UpstreamError
 from app.utils.http_client import reset_shared_client
@@ -86,6 +99,20 @@ resolve_manifest before asserting that an item can be read.
 
 Prefer the `clafoutis://sources` resource for catalogue browsing and the
 `clafoutis://item/{global_id}` template for one-off reads.
+"""
+
+
+CORPUS_INSTRUCTIONS = """
+Research corpora (corpus_* tools) keep a justified and replayable selection:
+- corpus_create: name a corpus and state its research question.
+- corpus_search: like search_items, but the search, the raw answer and the outcome
+  of every source are kept. An outcome "error" or "not_queried" never means that
+  the source holds nothing, and "complete": false means that results remain.
+- corpus_show: progress, past searches, and items by decision.
+- corpus_decide: retain or exclude items. The researcher decides, not you: propose
+  a decision and its reason, and call this tool only once they have agreed.
+- corpus_replay: run a past search again and see what changed.
+- corpus_export: write the corpus to a CSV or JSON file.
 """
 
 
@@ -235,6 +262,110 @@ def _register_tools(server: Any, tools: MCPTools) -> None:  # noqa: C901 - tool 
             raise _mcp_error_from(exc) from exc
 
 
+def _register_corpus_tools(server: Any, corpora: CorpusService) -> None:  # noqa: C901 - linear
+    """Register the corpus tools, which write to a local database."""
+
+    from mcp.types import ToolAnnotations
+
+    read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
+    additive = ToolAnnotations(
+        readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False
+    )
+    searching = ToolAnnotations(
+        readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True
+    )
+
+    @server.tool(annotations=additive)
+    async def corpus_create(name: str, question: str) -> CorpusSummary:
+        """Create a corpus that answers a research question."""
+
+        try:
+            return await corpora.create(name, question)
+        except AppError as exc:
+            raise _mcp_error_from(exc) from exc
+
+    @server.tool(annotations=read_only)
+    async def corpus_list() -> CorpusesResponse:
+        """List the corpora and their progress."""
+
+        try:
+            return await corpora.list_all()
+        except AppError as exc:
+            raise _mcp_error_from(exc) from exc
+
+    @server.tool(annotations=searching)
+    async def corpus_search(
+        corpus: str,
+        query: str,
+        sources: list[str] | None = None,
+        page: int = 1,
+        page_size: int = 24,
+    ) -> CorpusSearchResult:
+        """Search the sources and add the search and its results to a corpus.
+
+        Every searchable source is asked unless ``sources`` is given. Up to 50
+        results per source and per page; ask for the next page to go further.
+        """
+
+        try:
+            return await corpora.search(
+                corpus, query, sources=sources, page=page, page_size=page_size
+            )
+        except AppError as exc:
+            raise _mcp_error_from(exc) from exc
+
+    @server.tool(annotations=read_only)
+    async def corpus_show(
+        corpus: str, decision: DecisionFilter | None = None, limit: int = 50, offset: int = 0
+    ) -> CorpusView:
+        """Show the progress, the searches and the items of a corpus."""
+
+        try:
+            return await corpora.show(corpus, decision=decision, limit=limit, offset=offset)
+        except AppError as exc:
+            raise _mcp_error_from(exc) from exc
+
+    @server.tool(annotations=additive)
+    async def corpus_decide(
+        corpus: str, item_ids: list[str], status: DecisionStatus, reason: str
+    ) -> CorpusDecisionsResponse:
+        """Record the researcher's decision about items, with its reason.
+
+        Call it only after the researcher has agreed. An earlier decision is kept
+        in the journal; the latest one applies.
+        """
+
+        try:
+            return await corpora.decide(corpus, item_ids, status, reason)
+        except AppError as exc:
+            raise _mcp_error_from(exc) from exc
+
+    @server.tool(annotations=searching)
+    async def corpus_replay(corpus: str, search_id: int) -> CorpusComparison:
+        """Run a past search again and compare: items appeared, absent, changed.
+
+        An absence means that the source no longer returns the item only when
+        ``conclusive`` is true.
+        """
+
+        try:
+            return await corpora.replay(corpus, search_id)
+        except AppError as exc:
+            raise _mcp_error_from(exc) from exc
+
+    @server.tool(annotations=additive)
+    async def corpus_export(corpus: str, file_format: ExportFormat = "csv") -> CorpusExport:
+        """Write a corpus to a new file next to its database, and return the path.
+
+        ``csv``: items and decisions. ``json``: also searches, requests and journal.
+        """
+
+        try:
+            return await corpora.export(corpus, file_format)
+        except AppError as exc:
+            raise _mcp_error_from(exc) from exc
+
+
 def _register_resources(server: Any, tools: MCPTools) -> None:
     """Register MCP Resources and Resource Templates on the FastMCP server."""
 
@@ -376,7 +507,9 @@ def _transport_security() -> Any:
     )
 
 
-def build_server(registry: ConnectorRegistry | None = None):
+def build_server(
+    registry: ConnectorRegistry | None = None, corpora: CorpusService | None = None
+):
     """Build a FastMCP server wired to Clafoutis tools, resources and prompts.
 
     ``mcp`` is imported lazily so the default backend install stays slim
@@ -392,17 +525,20 @@ def build_server(registry: ConnectorRegistry | None = None):
         ) from err
 
     tools = MCPTools(registry or get_registry(), get_manifest_verifier())
+    corpora = corpora or get_corpus_service()
     # Host, port and accepted Host headers go together: FastMCP derives its
     # DNS-rebinding protection from the host given here, not from a later change.
     server = FastMCP(
         "clafoutis",
-        instructions=SERVER_INSTRUCTIONS,
+        instructions=SERVER_INSTRUCTIONS + (CORPUS_INSTRUCTIONS if corpora else ""),
         lifespan=_lifespan,
         host=settings.mcp_host,
         port=settings.mcp_port,
         transport_security=_transport_security(),
     )
     _register_tools(server, tools)
+    if corpora:
+        _register_corpus_tools(server, corpora)
     _register_resources(server, tools)
     _register_prompts(server)
     return server
@@ -431,6 +567,8 @@ def run_http() -> None:
             "CLAFOUTIS_MCP_ALLOWED_HOSTS to the public host name(s) of this server.",
             settings.mcp_host,
         )
+    if settings.mcp_host not in _LOCAL_HOSTS and settings.corpus_path.strip():
+        logger.warning("The corpora are writable by anyone who can reach this server.")
     build_server().run("streamable-http")
 
 

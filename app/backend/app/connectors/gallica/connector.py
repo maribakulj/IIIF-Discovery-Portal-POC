@@ -35,6 +35,7 @@ from app.models.normalized_item import NormalizedItem
 from app.models.search_models import PartialFailure, SearchResponse
 from app.models.source_models import SourceCapabilities
 from app.utils.errors import UpstreamError
+from app.utils.exchange_log import is_recording, log_exchange
 from app.utils.ids import make_global_id
 from app.utils.languages import normalize_languages
 from app.utils.ttl_cache import TTLCache
@@ -67,7 +68,16 @@ class _SearchTransport(Transport):
     def get(
         self, url: str, *, params: Mapping[str, Any] | None = None, bucket: str = "default"
     ) -> httpx.Response:
-        response = super().get(url, params=params, bucket=bucket)
+        try:
+            response = super().get(url, params=params, bucket=bucket)
+        except GallicaError as err:
+            log_exchange(
+                str(httpx.URL(url, params=dict(params or {}))),
+                status_code=getattr(err, "status_code", None),
+                error=str(err),
+            )
+            raise
+        log_exchange(str(response.url), status_code=response.status_code, body=response.content)
         total, following = _TOTAL_RE.search(response.content), _NEXT_RE.search(response.content)
         if total is None or following is None or int(following[1]) <= int(total[1]):
             return response
@@ -138,9 +148,12 @@ class GallicaConnector(BaseConnector):
         start_time = time.perf_counter()
         offset = (page - 1) * page_size
         size = min(page_size, self._MAX_RECORDS)
-        found = await self._searches.get_or_compute(
-            (query, offset + 1, size), lambda: self._fetch(query, offset + 1, size)
-        )
+        if is_recording():
+            found = await self._fetch(query, offset + 1, size)
+        else:
+            found = await self._searches.get_or_compute(
+                (query, offset + 1, size), lambda: self._fetch(query, offset + 1, size)
+            )
         partial_failures = []
         if page_size > size and found.total > offset + size:
             partial_failures.append(
@@ -243,7 +256,12 @@ class GallicaConnector(BaseConnector):
 
         now = time.monotonic()
         slot = max(now, self._next_search_at)
-        if slot - now > settings.request_timeout_seconds - self._ANSWER_SECONDS:
+        timeout = (
+            settings.corpus_search_timeout_seconds
+            if is_recording()
+            else settings.request_timeout_seconds
+        )
+        if slot - now > timeout - self._ANSWER_SECONDS:
             raise UpstreamError(
                 "Gallica : quota de recherches de la BnF atteint (10 par minute), "
                 f"réessayez dans {slot - now:.0f} s"
